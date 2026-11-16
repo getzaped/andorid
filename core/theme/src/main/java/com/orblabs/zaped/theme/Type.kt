@@ -1,4 +1,4 @@
-package com.orblabs.zaped.ui.theme
+package com.orblabs.zaped.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
