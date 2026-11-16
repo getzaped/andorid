@@ -1,0 +1,42 @@
+# Gradle files
+.gradle/
+build/
+.claude/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Log/OS Files
+*.log
+
+# Android Studio generated files and folders
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.apks
+output.json
+*.litertlm
+gha-creds-*.json
+*.jks
+*.keystore
+*.aab
+/fastlane/report.xml
+
+# IntelliJ
+*.iml
+.idea/
+.DS_Store
+
+# Kotlin 2.x local build data
+.kotlin/
+
+# Heap dumps
+*.hprof
+
+# Graphify generated output (commit only the shared canonical graph artifacts)
+/graphify-out/*
+!/graphify-out/graph.json
+!/graphify-out/GRAPH_REPORT.md
+!/graphify-out/.graphify_labels.json
+!/graphify-out/manifest.json
