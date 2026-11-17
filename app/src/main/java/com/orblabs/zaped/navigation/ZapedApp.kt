@@ -15,7 +15,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
-import com.orblabs.zaped.feature.home.HomeViewModel
+import com.orblabs.zaped.feature.calendar.CalendarViewModel
 import com.orblabs.zaped.feature.onboarding.WelcomeScreen
 import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
 
@@ -84,7 +84,7 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
             }
 
             entry<ZapedNavKey.Main> {
-                val viewModel: HomeViewModel = hiltViewModel()
+                val viewModel: CalendarViewModel = hiltViewModel()
                 MainScreen(onLogout = viewModel::logout)
             }
         },

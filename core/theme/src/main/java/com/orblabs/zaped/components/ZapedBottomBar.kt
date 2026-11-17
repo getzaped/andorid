@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,10 +29,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.orblabs.zaped.theme.ZapedTheme
 
 // Placeholder glyphs drawn inline (no icon dependency) until a real icon set
@@ -191,23 +189,29 @@ private fun AskAiCta(
         Row(
             modifier = Modifier
                 .fillMaxHeight()
+                .widthIn(min = 100.dp)
                 .clickable(role = Role.Button, onClick = onAskAiClick)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = ZapedSection.ASK_AI.icon,
-                contentDescription = null, // label carries the meaning
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = ZapedSection.ASK_AI.label,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            // Same icon size, vertical stack and label typography as a
+            // NavigationBarItem — only the tint differs (it's an action).
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = ZapedSection.ASK_AI.icon,
+                    contentDescription = null, // label carries the meaning
+                    tint = MaterialTheme.colorScheme.inversePrimary,
+                )
+                Text(
+                    text = ZapedSection.ASK_AI.label,
+                    color = MaterialTheme.colorScheme.inversePrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
 }

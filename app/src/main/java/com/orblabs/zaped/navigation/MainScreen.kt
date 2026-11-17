@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.components.ZapedBottomBar
 import com.orblabs.zaped.components.ZapedSection
 import com.orblabs.zaped.feature.askAi.AskAiModal
-import com.orblabs.zaped.feature.home.CalendarScreen
+import com.orblabs.zaped.feature.calendar.CalendarScreen
 import com.orblabs.zaped.feature.tasks.TasksScreen
 import kotlinx.coroutines.launch
 

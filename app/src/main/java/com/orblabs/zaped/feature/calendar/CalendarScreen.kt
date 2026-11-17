@@ -1,4 +1,4 @@
-package com.orblabs.zaped.feature.home
+package com.orblabs.zaped.feature.calendar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
