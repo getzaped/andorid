@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -105,7 +107,7 @@ enum class ZapedSection(
 }
 
 /**
- * Floating translucent bar (60dp tall): a pill-shaped Material
+ * Floating translucent bar: a pill-shaped Material
  * [NavigationBar] with the navigable sections, plus a separate Ask AI
  * call-to-action pill.
  *
@@ -124,7 +126,11 @@ fun ZapedBottomBar(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            // Bounded height so the Ask AI pill can stretch to match the
+            // NavigationBar via fillMaxHeight().
+            .height(IntrinsicSize.Max),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -137,7 +143,6 @@ fun ZapedBottomBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
                 .clip(RoundedCornerShape(percent = 50)),
         ) {
             listOf(ZapedSection.CALENDAR, ZapedSection.TASKS).forEach { section ->
@@ -164,6 +169,7 @@ fun ZapedBottomBar(
 
         AskAiCta(
             onAskAiClick = { onSectionClick(ZapedSection.ASK_AI) },
+            modifier = Modifier.fillMaxHeight(),
         )
     }
 }
@@ -180,11 +186,11 @@ private fun AskAiCta(
     Surface(
         shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-        modifier = modifier
-            .height(60.dp),
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier
+                .fillMaxHeight()
                 .clickable(role = Role.Button, onClick = onAskAiClick)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
