@@ -172,5 +172,11 @@
     "seen": 1794892164.906653,
     "ast_hash": "4f38fa1efe1d7db420dd8600134a0d83",
     "semantic_hash": "4f38fa1efe1d7db420dd8600134a0d83"
+  },
+  "AGENTS.md": {
+    "mtime": 1794892180.7828162,
+    "seen": 1794892343.140448,
+    "ast_hash": "9bb2f5642e0e4f2f0452713685e71120",
+    "semantic_hash": ""
   }
 }
