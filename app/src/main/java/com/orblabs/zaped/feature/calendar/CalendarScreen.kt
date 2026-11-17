@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun CalendarScreen(
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onLogout: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -45,10 +45,10 @@ fun CalendarScreen(
         )
 
         Button(
-            onClick = onLogout,
+            onClick = onOpenSettings,
             modifier = Modifier.padding(top = 32.dp)
         ) {
-            Text(text = "Log out", fontSize = 16.sp)
+            Text(text = "Open settings", fontSize = 16.sp)
         }
     }
 }
@@ -56,5 +56,5 @@ fun CalendarScreen(
 @Composable
 @Preview(showBackground = true)
 fun CalendarScreenPreview() {
-    CalendarScreen(onLogout = {})
+    CalendarScreen(onOpenSettings = {})
 }

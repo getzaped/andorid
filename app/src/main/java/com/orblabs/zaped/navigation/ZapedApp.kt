@@ -15,9 +15,10 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
-import com.orblabs.zaped.feature.calendar.CalendarViewModel
 import com.orblabs.zaped.feature.onboarding.WelcomeScreen
 import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
+import com.orblabs.zaped.feature.settings.SettingsScreen
+import com.orblabs.zaped.feature.settings.SettingsViewModel
 
 /**
  * Root of the app's navigation, wired to [MainActivity].
@@ -28,7 +29,8 @@ import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
  * - `Loading` -> a loader is shown and no back stack is composed
  *
  * This means Get Started only calls [WelcomeViewModel] (login) and Logout only
- * calls [HomeViewModel] (logout); the screens themselves stay navigation-free.
+ * calls [SettingsViewModel] (logout); the screens themselves stay
+ * navigation-free.
  */
 @Composable
 fun ZapedApp(modifier: Modifier = Modifier) {
@@ -84,8 +86,12 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
             }
 
             entry<ZapedNavKey.Main> {
-                val viewModel: CalendarViewModel = hiltViewModel()
-                MainScreen(onLogout = viewModel::logout)
+                MainScreen(onOpenSettings = { backStack.add(MainNavKey.Settings) })
+            }
+
+            entry<MainNavKey.Settings> {
+                val viewModel: SettingsViewModel = hiltViewModel()
+                SettingsScreen(onLogout = viewModel::logout)
             }
         },
     )

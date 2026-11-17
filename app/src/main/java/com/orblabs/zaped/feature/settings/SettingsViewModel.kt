@@ -1,4 +1,4 @@
-package com.orblabs.zaped.feature.calendar
+package com.orblabs.zaped.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,7 +13,7 @@ import javax.inject.Inject
  * [com.orblabs.zaped.navigation.ZapedApp].
  */
 @HiltViewModel
-class CalendarViewModel @Inject constructor(
+class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
 ) : ViewModel() {
 
