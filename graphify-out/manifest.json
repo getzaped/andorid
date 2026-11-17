@@ -1,0 +1,176 @@
+{
+  "app/build.gradle.kts": {
+    "mtime": 1794891461.5141413,
+    "seen": 1794892164.906624,
+    "ast_hash": "1ee313583cd4d079400470095fe98986",
+    "semantic_hash": "1ee313583cd4d079400470095fe98986"
+  },
+  "app/src/androidTest/java/com/orblabs/zaped/ExampleInstrumentedTest.kt": {
+    "mtime": 1794826847.839,
+    "seen": 1794892164.9066281,
+    "ast_hash": "85aedc6eb8d378d55b256e09293cc90b",
+    "semantic_hash": "85aedc6eb8d378d55b256e09293cc90b"
+  },
+  "app/src/main/java/com/orblabs/zaped/MainActivity.kt": {
+    "mtime": 1794891494.9743426,
+    "seen": 1794892164.9066298,
+    "ast_hash": "43b54d79d435102e748c315f5b880933",
+    "semantic_hash": "43b54d79d435102e748c315f5b880933"
+  },
+  "app/src/main/java/com/orblabs/zaped/ZapedApplication.kt": {
+    "mtime": 1794889792.2872648,
+    "seen": 1794892164.906631,
+    "ast_hash": "1a4bd8d631cb431dc596ac9554127687",
+    "semantic_hash": "1a4bd8d631cb431dc596ac9554127687"
+  },
+  "app/src/main/java/com/orblabs/zaped/di/AppModule.kt": {
+    "mtime": 1794889792.2887995,
+    "seen": 1794892164.906632,
+    "ast_hash": "f3fa4d83c44a8967eee5efed5c14c0dd",
+    "semantic_hash": "f3fa4d83c44a8967eee5efed5c14c0dd"
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/home/HomeScreen.kt": {
+    "mtime": 1794891494.989947,
+    "seen": 1794892164.906633,
+    "ast_hash": "50e568bbaad5932dbccaedd63652eafa",
+    "semantic_hash": "50e568bbaad5932dbccaedd63652eafa"
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/home/HomeViewModel.kt": {
+    "mtime": 1794891485.7878451,
+    "seen": 1794892164.906634,
+    "ast_hash": "4e1f579e4eb60a7138a0c340c9b572ce",
+    "semantic_hash": "4e1f579e4eb60a7138a0c340c9b572ce"
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeScreen.kt": {
+    "mtime": 1794891485.812479,
+    "seen": 1794892164.906635,
+    "ast_hash": "4a3e8a40c0a15e517b05ccd96938d6b0",
+    "semantic_hash": "4a3e8a40c0a15e517b05ccd96938d6b0"
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeViewModel.kt": {
+    "mtime": 1794891485.7876172,
+    "seen": 1794892164.906636,
+    "ast_hash": "d5bbb4e0629893f75c80259fd2c949cd",
+    "semantic_hash": "d5bbb4e0629893f75c80259fd2c949cd"
+  },
+  "app/src/main/java/com/orblabs/zaped/navigation/RootViewModel.kt": {
+    "mtime": 1794891475.5262094,
+    "seen": 1794892164.906636,
+    "ast_hash": "30e9284a47c1c6f092061271e18b9733",
+    "semantic_hash": "30e9284a47c1c6f092061271e18b9733"
+  },
+  "app/src/main/java/com/orblabs/zaped/navigation/ZapedApp.kt": {
+    "mtime": 1794891475.5368474,
+    "seen": 1794892164.906637,
+    "ast_hash": "3ad9da26f0c7f0e6166281bec2cd439e",
+    "semantic_hash": "3ad9da26f0c7f0e6166281bec2cd439e"
+  },
+  "app/src/main/java/com/orblabs/zaped/navigation/ZapedNavKey.kt": {
+    "mtime": 1794891475.5260816,
+    "seen": 1794892164.9066381,
+    "ast_hash": "2020c14242844030333007dab9a4d1ef",
+    "semantic_hash": "2020c14242844030333007dab9a4d1ef"
+  },
+  "app/src/test/java/com/orblabs/zaped/ExampleUnitTest.kt": {
+    "mtime": 1794826847.818,
+    "seen": 1794892164.906639,
+    "ast_hash": "4fd88cbfd3bdde9ae92fbedcc5e38334",
+    "semantic_hash": "4fd88cbfd3bdde9ae92fbedcc5e38334"
+  },
+  "build.gradle.kts": {
+    "mtime": 1794889782.1349545,
+    "seen": 1794892164.9066398,
+    "ast_hash": "9f7ae7a86ed385de7820534580aad20c",
+    "semantic_hash": "9f7ae7a86ed385de7820534580aad20c"
+  },
+  "core/auth/build.gradle.kts": {
+    "mtime": 1794890593.1232784,
+    "seen": 1794892164.906641,
+    "ast_hash": "5f18ee2777c72c93e1e3e01d1d53aeea",
+    "semantic_hash": "5f18ee2777c72c93e1e3e01d1d53aeea"
+  },
+  "core/auth/src/main/java/com/orblabs/zaped/auth/di/AuthModule.kt": {
+    "mtime": 1794890492.6731005,
+    "seen": 1794892164.906641,
+    "ast_hash": "45936e1c15ba26adbd07be17ccce5eac",
+    "semantic_hash": "45936e1c15ba26adbd07be17ccce5eac"
+  },
+  "core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt": {
+    "mtime": 1794890492.6671438,
+    "seen": 1794892164.906642,
+    "ast_hash": "876258f7d6c7a0289928497a2601eef2",
+    "semantic_hash": "876258f7d6c7a0289928497a2601eef2"
+  },
+  "core/auth/src/main/java/com/orblabs/zaped/auth/model/UserProfile.kt": {
+    "mtime": 1794890593.1233022,
+    "seen": 1794892164.906643,
+    "ast_hash": "7ab1c64a7e78da98e152f2b85ae6aed1",
+    "semantic_hash": "7ab1c64a7e78da98e152f2b85ae6aed1"
+  },
+  "core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepository.kt": {
+    "mtime": 1794890492.673181,
+    "seen": 1794892164.9066439,
+    "ast_hash": "869d3373292b796e3fbcbe54dfcf8271",
+    "semantic_hash": "869d3373292b796e3fbcbe54dfcf8271"
+  },
+  "core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepositoryImpl.kt": {
+    "mtime": 1794890492.6730375,
+    "seen": 1794892164.906645,
+    "ast_hash": "cf88e9eb67d553df06ddb7fbaee9175b",
+    "semantic_hash": "cf88e9eb67d553df06ddb7fbaee9175b"
+  },
+  "core/auth/src/test/java/com/orblabs/zaped/auth/AuthRepositoryTest.kt": {
+    "mtime": 1794890496.85234,
+    "seen": 1794892164.906646,
+    "ast_hash": "585f140b2f1a0d9d1038ab90eb01c4ac",
+    "semantic_hash": "585f140b2f1a0d9d1038ab90eb01c4ac"
+  },
+  "core/theme/build.gradle.kts": {
+    "mtime": 1794834137.8182764,
+    "seen": 1794892164.906647,
+    "ast_hash": "a02cf971bbd34fb0ecf89964b27498eb",
+    "semantic_hash": "a02cf971bbd34fb0ecf89964b27498eb"
+  },
+  "core/theme/src/androidTest/java/com/orblabs/zaped/theme/ExampleInstrumentedTest.kt": {
+    "mtime": 1794834137.8621173,
+    "seen": 1794892164.9066482,
+    "ast_hash": "28e03fadb9d91ddaa61dd897f6fcf334",
+    "semantic_hash": "28e03fadb9d91ddaa61dd897f6fcf334"
+  },
+  "core/theme/src/main/java/com/orblabs/zaped/theme/Color.kt": {
+    "mtime": 1794834137.828575,
+    "seen": 1794892164.9066482,
+    "ast_hash": "ade313f06e9e1c894b84cbf85808b393",
+    "semantic_hash": "ade313f06e9e1c894b84cbf85808b393"
+  },
+  "core/theme/src/main/java/com/orblabs/zaped/theme/Theme.kt": {
+    "mtime": 1794834137.835557,
+    "seen": 1794892164.906649,
+    "ast_hash": "fef849e6acbc759cf378d3a1b65126f4",
+    "semantic_hash": "fef849e6acbc759cf378d3a1b65126f4"
+  },
+  "core/theme/src/main/java/com/orblabs/zaped/theme/Type.kt": {
+    "mtime": 1794834137.828587,
+    "seen": 1794892164.90665,
+    "ast_hash": "c2ad737fa805b9cab73ffe14e291e0fe",
+    "semantic_hash": "c2ad737fa805b9cab73ffe14e291e0fe"
+  },
+  "core/theme/src/test/java/com/orblabs/zaped/theme/ExampleUnitTest.kt": {
+    "mtime": 1794834137.858599,
+    "seen": 1794892164.9066508,
+    "ast_hash": "86ec46b5e8c2997c026c30408169294f",
+    "semantic_hash": "86ec46b5e8c2997c026c30408169294f"
+  },
+  "gradlew": {
+    "mtime": 1794826846.696,
+    "seen": 1794892164.906652,
+    "ast_hash": "266606e78242737ef3da02a80ea0564d",
+    "semantic_hash": "266606e78242737ef3da02a80ea0564d"
+  },
+  "settings.gradle.kts": {
+    "mtime": 1794890122.039,
+    "seen": 1794892164.906653,
+    "ast_hash": "4f38fa1efe1d7db420dd8600134a0d83",
+    "semantic_hash": "4f38fa1efe1d7db420dd8600134a0d83"
+  }
+}
