@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -18,7 +19,8 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun HomeScreen(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLogout: () -> Unit
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -40,6 +42,13 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(16.dp)
             )
+
+            Button(
+                onClick = onLogout,
+                modifier = Modifier.padding(top = 32.dp)
+            ) {
+                Text(text = "Log out", fontSize = 16.sp)
+            }
         }
     }
 }
@@ -47,5 +56,5 @@ fun HomeScreen(
 @Composable
 @Preview(showBackground = true)
 fun HomeScreenPreview() {
-    HomeScreen()
+    HomeScreen(onLogout = {})
 }

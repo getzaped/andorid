@@ -1,0 +1,102 @@
+package com.orblabs.zaped.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import com.orblabs.zaped.auth.model.AuthState
+import com.orblabs.zaped.feature.home.HomeScreen
+import com.orblabs.zaped.feature.home.HomeViewModel
+import com.orblabs.zaped.feature.onboarding.WelcomeScreen
+import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
+
+/**
+ * Root of the app's navigation, wired to [MainActivity].
+ *
+ * Navigation is a reaction to [AuthState]:
+ * - `Authenticated` -> the back stack is replaced by [ZapedNavKey.Home]
+ * - `Unauthenticated` -> the back stack is replaced by [ZapedNavKey.Welcome]
+ * - `Loading` -> a loader is shown and no back stack is composed
+ *
+ * This means Get Started only calls [WelcomeViewModel] (login) and Logout only
+ * calls [HomeViewModel] (logout); the screens themselves stay navigation-free.
+ */
+@Composable
+fun ZapedApp(modifier: Modifier = Modifier) {
+    val rootViewModel: RootViewModel = hiltViewModel()
+    val authState by rootViewModel.authState.collectAsStateWithLifecycle()
+
+    when (authState) {
+        is AuthState.Loading -> Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+
+        else -> ZapedNavHost(authState = authState, modifier = modifier)
+    }
+}
+
+@Composable
+private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
+    val backStack = rememberNavBackStack(startDestination(authState))
+
+    // Swap the whole stack on auth flow changes (login/logout), following the
+    // documented Nav3 pattern of clear() + add() for root transitions.
+    LaunchedEffect(authState) {
+        when (authState) {
+            is AuthState.Authenticated -> {
+                backStack.clear()
+                backStack.add(ZapedNavKey.Home)
+            }
+
+            is AuthState.Unauthenticated -> {
+                backStack.clear()
+                backStack.add(ZapedNavKey.Welcome)
+            }
+
+            else -> Unit
+        }
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = { backStack.removeLastOrNull() },
+        entryProvider = entryProvider {
+            entry<ZapedNavKey.Welcome> {
+                val viewModel: WelcomeViewModel = hiltViewModel()
+                val state by viewModel.authState.collectAsStateWithLifecycle()
+                WelcomeScreen(
+                    isLoading = state is AuthState.Loading,
+                    onGetStarted = viewModel::getStarted,
+                )
+            }
+
+            entry<ZapedNavKey.Home> {
+                val viewModel: HomeViewModel = hiltViewModel()
+                HomeScreen(onLogout = viewModel::logout)
+            }
+        },
+    )
+}
+
+/**
+ * Initial destination for the back stack, derived from the resolved auth
+ * state (never called with [AuthState.Loading] — see [ZapedApp]).
+ */
+private fun startDestination(authState: AuthState): NavKey = when (authState) {
+    is AuthState.Authenticated -> ZapedNavKey.Home
+    else -> ZapedNavKey.Welcome
+}

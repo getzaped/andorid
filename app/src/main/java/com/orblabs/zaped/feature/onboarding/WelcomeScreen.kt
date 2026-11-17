@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun WelcomeScreen(
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     onGetStarted: () -> Unit
 ) {
     Column(
@@ -42,9 +45,17 @@ fun WelcomeScreen(
 
         Button(
             onClick = onGetStarted,
+            enabled = !isLoading,
             modifier = Modifier.padding(top = 32.dp)
         ) {
-            Text(text = "Get Started", fontSize = 16.sp)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text(text = "Get Started", fontSize = 16.sp)
+            }
         }
     }
 }
