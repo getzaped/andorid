@@ -30,8 +30,9 @@ private val tabSections = listOf(ZapedSection.CALENDAR, ZapedSection.TASKS)
 
 /**
  * Post-auth navigation shell: hosts the floating [ZapedBottomBar] and a
- * [HorizontalPager] of the tab screens ([MainNavKey] is reserved for future
- * full-screen destinations rendered over the pager).
+ * [HorizontalPager] of the tab screens. Full-screen destinations
+ * ([MainNavKey], e.g. [MainNavKey.Settings]) live on the root back stack in
+ * [ZapedApp] and are rendered over this shell with the bottom bar hidden.
  *
  * Swiping moves between tabs and moves the bar's selection with it; tapping
  * a tab animates the pager to that page. ASK_AI is a transient action that
@@ -40,7 +41,7 @@ private val tabSections = listOf(ZapedSection.CALENDAR, ZapedSection.TASKS)
  */
 @Composable
 fun MainScreen(
-    onLogout: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var askAiModalOpen by rememberSaveable { mutableStateOf(false) }
@@ -53,7 +54,7 @@ fun MainScreen(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             when (tabSections[page]) {
-                ZapedSection.CALENDAR -> CalendarScreen(onLogout = onLogout)
+                ZapedSection.CALENDAR -> CalendarScreen(onOpenSettings = onOpenSettings)
                 ZapedSection.TASKS -> TasksScreen()
                 else -> Unit
             }
