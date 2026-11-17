@@ -11,7 +11,7 @@ import javax.inject.Inject
  * App-root ViewModel. Exposes the authentication state that drives the start
  * destination. Auth mutations live in the per-flow ViewModels
  * ([com.orblabs.zaped.feature.onboarding.WelcomeViewModel],
- * [com.orblabs.zaped.feature.home.HomeViewModel]); navigation is a pure
+ * [com.orblabs.zaped.feature.calendar.HomeViewModel]); navigation is a pure
  * reaction to this state in [ZapedApp].
  */
 @HiltViewModel
