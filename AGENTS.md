@@ -2,6 +2,10 @@
 
 Multi-module Android app: `:app`, `:core:auth`, `:core:theme`. Kotlin + Jetpack Compose, Hilt, Navigation 3.
 
+# Codebase Navigation & Search Rules
+- For codebase questions (how does X work, what calls Y, data flow through Z), ALWAYS run `graphify query "<question>"` (or `graphify path "<A>" "<B>"` / `graphify explain "<symbol>"`) BEFORE using built-in `grep` or file search tools.
+- Only fall back to `grep`/file search for symbols, literals, or resources not answerable from the graph (e.g., strings inside layouts, build config values). Do not parse `graphify-out/graph.json` directly — use the CLI, which wraps it.
+
 ## graphify
 
 This project has a knowledge graph at `graphify-out/` (god nodes, community structure, cross-file relationships). `graphify-out/graph.json` is committed, and a git post-commit hook auto-rebuilds it after every `git commit` (AST-only, no API cost).
