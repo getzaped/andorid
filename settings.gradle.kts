@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "Zaped"
 include(":app")
 include(":core:theme")
+include(":core:auth")
