@@ -1,39 +1,32 @@
 package com.orblabs.zaped.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -95,11 +88,12 @@ private inline fun placeholderIcon(
 ).apply(block).build()
 
 /**
- * The three destinations surfaced by [ZapedBottomBar].
+ * The sections surfaced by [ZapedBottomBar].
  *
- * Only [CALENDAR] is a real screen (the home destination). [TASKS] and
- * [ASK_AI] are transient actions that open modals — they never persist as the
- * selected section; the bar returns to [CALENDAR] when their modals close.
+ * [CALENDAR] and [TASKS] are real tab destinations — the caller keeps
+ * [selectedSection] in sync with its navigation state. [ASK_AI] is a
+ * transient action that opens a modal, so it never persists as the selected
+ * section. It renders as a separate call-to-action instead of a nav item.
  */
 enum class ZapedSection(
     val label: String,
@@ -111,14 +105,17 @@ enum class ZapedSection(
 }
 
 /**
- * Floating pill-shaped bottom bar (288x60dp, fully-rounded ends, translucent
- * scrim — mirrors drawable/nav.xml in light theme and adapts to dark theme via
- * the theme surface color).
+ * Floating translucent bar (60dp tall): a pill-shaped Material
+ * [NavigationBar] with the navigable sections, plus a separate Ask AI
+ * call-to-action pill.
+ *
+ * The scrim mirrors drawable/nav.xml in light theme (translucent white) and
+ * adapts to dark theme via the theme surface color.
  *
  * Stateless and navigation-free: the caller decides what a click does
- * (navigate for [ZapedSection.CALENDAR], open a modal for the others) and owns
- * [selectedSection], which should stay [ZapedSection.CALENDAR] while a modal
- * is open.
+ * (navigate for the tab sections, open a modal for [ZapedSection.ASK_AI]) and
+ * owns [selectedSection], which mirrors the active tab while the Ask AI
+ * modal is open.
  */
 @Composable
 fun ZapedBottomBar(
@@ -126,78 +123,86 @@ fun ZapedBottomBar(
     onSectionClick: (ZapedSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier
-            .widthIn(min = 288.dp)
-            .height(60.dp)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)),
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ZapedSection.entries.forEach { section ->
-                ZapedBottomBarItem(
-                    section = section,
+        // Material NavigationBar restyled into the floating pill: translucent
+        // theme surface, no tonal elevation, no extra window insets (the
+        // host Scaffold already applies system bar insets).
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            modifier = Modifier
+                .weight(1f)
+                .height(60.dp)
+                .clip(RoundedCornerShape(percent = 50)),
+        ) {
+            listOf(ZapedSection.CALENDAR, ZapedSection.TASKS).forEach { section ->
+                NavigationBarItem(
+                    icon = {
+                        Icon(
+                            imageVector = section.icon,
+                            contentDescription = null, // label carries the meaning
+                        )
+                    },
+                    label = { Text(section.label) },
                     selected = section == selectedSection,
                     onClick = { onSectionClick(section) },
-                    modifier = Modifier.weight(1f),
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 )
             }
         }
+
+        AskAiCta(
+            onAskAiClick = { onSectionClick(ZapedSection.ASK_AI) },
+        )
     }
 }
 
+/**
+ * Separate pill-shaped call-to-action for Ask AI — visually distinct from the
+ * nav items so it reads as an action, not a destination.
+ */
 @Composable
-private fun ZapedBottomBarItem(
-    section: ZapedSection,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun AskAiCta(
+    onAskAiClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        label = "bottomBarItemColor",
-    )
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.7f,
-        label = "bottomBarItemAlpha",
-    )
-
-    Column(
+    Surface(
+        shape = RoundedCornerShape(percent = 50),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
         modifier = modifier
-            .fillMaxHeight()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .height(60.dp),
     ) {
-        Icon(
-            imageVector = section.icon,
-            contentDescription = null, // label below carries the meaning
-            tint = contentColor,
+        Row(
             modifier = Modifier
-                .size(22.dp)
-                .alpha(contentAlpha),
-        )
-        Text(
-            text = section.label,
-            color = contentColor,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .alpha(contentAlpha),
-        )
+                .clickable(role = Role.Button, onClick = onAskAiClick)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = ZapedSection.ASK_AI.icon,
+                contentDescription = null, // label carries the meaning
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = ZapedSection.ASK_AI.label,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
@@ -209,6 +214,7 @@ private fun ZapedBottomBarPreview() {
             ZapedBottomBar(
                 selectedSection = ZapedSection.CALENDAR,
                 onSectionClick = {},
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
             )
         }
     }
@@ -222,6 +228,7 @@ private fun ZapedBottomBarDarkPreview() {
             ZapedBottomBar(
                 selectedSection = ZapedSection.CALENDAR,
                 onSectionClick = {},
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
             )
         }
     }

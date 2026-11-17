@@ -15,7 +15,6 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
-import com.orblabs.zaped.feature.home.HomeScreen
 import com.orblabs.zaped.feature.home.HomeViewModel
 import com.orblabs.zaped.feature.onboarding.WelcomeScreen
 import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
@@ -24,7 +23,7 @@ import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
  * Root of the app's navigation, wired to [MainActivity].
  *
  * Navigation is a reaction to [AuthState]:
- * - `Authenticated` -> the back stack is replaced by [ZapedNavKey.Home]
+ * - `Authenticated` -> the back stack is replaced by [ZapedNavKey.Main]
  * - `Unauthenticated` -> the back stack is replaced by [ZapedNavKey.Welcome]
  * - `Loading` -> a loader is shown and no back stack is composed
  *
@@ -58,7 +57,7 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
         when (authState) {
             is AuthState.Authenticated -> {
                 backStack.clear()
-                backStack.add(ZapedNavKey.Home)
+                backStack.add(ZapedNavKey.Main)
             }
 
             is AuthState.Unauthenticated -> {
@@ -84,9 +83,9 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
                 )
             }
 
-            entry<ZapedNavKey.Home> {
+            entry<ZapedNavKey.Main> {
                 val viewModel: HomeViewModel = hiltViewModel()
-                HomeScreen(onLogout = viewModel::logout)
+                MainScreen(onLogout = viewModel::logout)
             }
         },
     )
@@ -97,6 +96,6 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
  * state (never called with [AuthState.Loading] — see [ZapedApp]).
  */
 private fun startDestination(authState: AuthState): NavKey = when (authState) {
-    is AuthState.Authenticated -> ZapedNavKey.Home
+    is AuthState.Authenticated -> ZapedNavKey.Main
     else -> ZapedNavKey.Welcome
 }
