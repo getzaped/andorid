@@ -1,9 +1,5 @@
 {
-  "0": "Home & Welcome Screens",
-  "1": "Root Auth State & Models",
-  "2": "ViewModels & Auth Repository",
   "3": "App Navigation Host",
-  "4": "MainActivity Entry Point",
   "5": "App Instrumented Tests",
   "6": "Auth Repository Tests",
   "7": "Material 3 Theme",
@@ -18,6 +14,5 @@
   "16": "Gradle Build Files",
   "17": "Gradle Build Files",
   "18": "Gradle Build Files",
-  "19": "Theme Colors",
   "20": "Gradle Settings"
 }

@@ -1,27 +1,26 @@
 # Graph Report - android  (2026-11-17)
 
 ## Corpus Check
-- 30 files · ~4,020 words
+- 33 files · ~5,210 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 27 file(s) not represented in the graph (top: .xml 12, (none) 5, .keep 4)
-- WARNING: 27 of 57 files seen (47%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 27 of 60 files seen (45%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 176 nodes · 275 edges · 23 communities (5 shown, 18 thin omitted)
+- 225 nodes · 381 edges · 22 communities (6 shown, 16 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `10f032fd`
+- Built from commit: `a9ab85d0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Home & Welcome Screens
-- Root Auth State & Models
-- ViewModels & Auth Repository
+- HomeScreen.kt
+- MainActivity.kt
 - App Navigation Host
-- MainActivity Entry Point
+- ZapedBottomBar.kt
 - App Instrumented Tests
 - Auth Repository Tests
 - Material 3 Theme
@@ -31,74 +30,80 @@
 - Application Class
 - App Unit Tests
 - Core Unit Tests
-- RootViewModel.kt
+- AuthState
 
 ## God Nodes (most connected - your core abstractions)
 1. `AuthState` - 18 edges
-2. `AuthRepositoryImpl` - 14 edges
-3. `AuthRepository` - 14 edges
-4. `WelcomeViewModel` - 8 edges
-5. `AuthRepositoryTest` - 8 edges
-6. `ZapedNavHost()` - 8 edges
-7. `HomeViewModel` - 6 edges
-8. `HomeScreen()` - 6 edges
-9. `WelcomeScreen()` - 6 edges
-10. `ZapedApp()` - 6 edges
+2. `AuthRepository` - 14 edges
+3. `AuthRepositoryImpl` - 14 edges
+4. `HomeScreen()` - 9 edges
+5. `ZapedSection` - 8 edges
+6. `ZapedBottomBar()` - 8 edges
+7. `WelcomeViewModel` - 8 edges
+8. `AuthRepositoryTest` - 8 edges
+9. `ZapedNavHost()` - 8 edges
+10. `HomeViewModel` - 6 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `RootViewModel` --references--> `AuthState`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/navigation/RootViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
-- `WelcomeViewModel` --references--> `AuthState`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
+- `HomeScreen()` --calls--> `ZapedBottomBar()`  [EXTRACTED]
+  app/src/main/java/com/orblabs/zaped/feature/home/HomeScreen.kt → core/theme/src/main/java/com/orblabs/zaped/components/ZapedBottomBar.kt
 - `startDestination()` --references--> `AuthState`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/navigation/ZapedApp.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
 - `ZapedNavHost()` --references--> `AuthState`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/navigation/ZapedApp.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
 - `HomeViewModel` --references--> `AuthRepository`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/feature/home/HomeViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepository.kt
+- `WelcomeViewModel` --references--> `AuthState`  [EXTRACTED]
+  app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (23 total, 18 thin omitted)
+## Communities (22 total, 16 thin omitted)
 
-### Community 0 - "Home & Welcome Screens"
-Cohesion: 0.12
-Nodes (4): HomeScreen(), HomeScreenPreview(), WelcomeScreen(), WelcomeScreenPreview()
-
-### Community 1 - "Root Auth State & Models"
-Cohesion: 0.18
-Nodes (7): AuthState, Authenticated, Error, Loading, Unauthenticated, UserProfile, AuthRepositoryImpl
-
-### Community 2 - "ViewModels & Auth Repository"
-Cohesion: 0.16
-Nodes (3): HomeViewModel, WelcomeViewModel, AuthRepository
+### Community 0 - "HomeScreen.kt"
+Cohesion: 0.10
+Nodes (6): AskAiModal(), HomeScreen(), HomeScreenPreview(), WelcomeScreen(), WelcomeScreenPreview(), TasksModal()
 
 ### Community 3 - "App Navigation Host"
 Cohesion: 0.18
 Nodes (3): startDestination(), ZapedApp(), ZapedNavHost()
 
+### Community 4 - "ZapedBottomBar.kt"
+Cohesion: 0.08
+Nodes (8): placeholderIcon(), ZapedBottomBar(), ZapedBottomBarDarkPreview(), ZapedBottomBarItem(), ZapedSection, ASK_AI, CALENDAR, TASKS
+
+### Community 7 - "Material 3 Theme"
+Cohesion: 0.50
+Nodes (3): Codebase Navigation & Search Rules, graphify, Zaped (Android)
+
 ### Community 9 - "Navigation Keys"
 Cohesion: 0.60
 Nodes (3): ZapedNavKey, Home, Welcome
 
+### Community 24 - "AuthState"
+Cohesion: 0.08
+Nodes (11): HomeViewModel, WelcomeViewModel, RootViewModel, AuthState, Authenticated, Error, Loading, Unauthenticated (+3 more)
+
 ## Knowledge Gaps
-- **3 isolated node(s):** `Error`, `Loading`, `Unauthenticated`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 46 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **6 isolated node(s):** `CALENDAR`, `TASKS`, `ASK_AI`, `Error`, `Loading` (+1 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 70 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AuthState` connect `Root Auth State & Models` to `ViewModels & Auth Repository`, `App Navigation Host`, `RootViewModel.kt`, `Auth Repository Tests`?**
-  _High betweenness centrality (0.228) - this node is a cross-community bridge._
-- **What connects `Error`, `Loading`, `Unauthenticated` to the rest of the system?**
-  _3 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Home & Welcome Screens` be split into smaller, more focused modules?**
-  _Cohesion score 0.1225071225071225 - nodes in this community are weakly interconnected._
-- **Why does `AuthRepositoryImpl` connect `Root Auth State & Models` to `Auth DI Module`, `ViewModels & Auth Repository`, `Auth Repository Tests`?**
-  _High betweenness centrality (0.077) - this node is a cross-community bridge._
-- **Should `MainActivity Entry Point` be split into smaller, more focused modules?**
-  _Cohesion score 0.12380952380952381 - nodes in this community are weakly interconnected._
-- **Why does `AuthRepository` connect `ViewModels & Auth Repository` to `Auth DI Module`, `Root Auth State & Models`, `RootViewModel.kt`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+- **Why does `AuthState` connect `AuthState` to `App Navigation Host`, `Auth Repository Tests`?**
+  _High betweenness centrality (0.220) - this node is a cross-community bridge._
+- **What connects `CALENDAR`, `TASKS`, `ASK_AI` to the rest of the system?**
+  _6 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `HomeScreen.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.09513742071881606 - nodes in this community are weakly interconnected._
+- **Why does `AuthRepository` connect `AuthState` to `Auth DI Module`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Should `ZapedBottomBar.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.0773109243697479 - nodes in this community are weakly interconnected._
+- **Why does `AuthRepositoryImpl` connect `AuthState` to `Auth DI Module`, `Auth Repository Tests`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Should `AuthState` be split into smaller, more focused modules?**
+  _Cohesion score 0.08246225319396051 - nodes in this community are weakly interconnected._

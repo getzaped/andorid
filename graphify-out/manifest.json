@@ -30,10 +30,10 @@
     "semantic_hash": "f3fa4d83c44a8967eee5efed5c14c0dd"
   },
   "app/src/main/java/com/orblabs/zaped/feature/home/HomeScreen.kt": {
-    "mtime": 1794891494.989947,
-    "seen": 1794892164.906633,
-    "ast_hash": "50e568bbaad5932dbccaedd63652eafa",
-    "semantic_hash": "50e568bbaad5932dbccaedd63652eafa"
+    "mtime": 1794895742.493583,
+    "seen": 1794895754.976334,
+    "ast_hash": "32ef3abdd6aad9087191832d2e4654d3",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/home/HomeViewModel.kt": {
     "mtime": 1794891485.7878451,
@@ -126,10 +126,10 @@
     "semantic_hash": "585f140b2f1a0d9d1038ab90eb01c4ac"
   },
   "core/theme/build.gradle.kts": {
-    "mtime": 1794834137.8182764,
-    "seen": 1794892164.906647,
+    "mtime": 1794894564.3603868,
+    "seen": 1794894641.733561,
     "ast_hash": "a02cf971bbd34fb0ecf89964b27498eb",
-    "semantic_hash": "a02cf971bbd34fb0ecf89964b27498eb"
+    "semantic_hash": ""
   },
   "core/theme/src/androidTest/java/com/orblabs/zaped/theme/ExampleInstrumentedTest.kt": {
     "mtime": 1794834137.8621173,
@@ -138,8 +138,8 @@
     "semantic_hash": "28e03fadb9d91ddaa61dd897f6fcf334"
   },
   "core/theme/src/main/java/com/orblabs/zaped/theme/Color.kt": {
-    "mtime": 1794892902.5925102,
-    "seen": 1794892917.762829,
+    "mtime": 1794895191.9694004,
+    "seen": 1794895202.834131,
     "ast_hash": "196b94263d6f3226661e73469ff2a06a",
     "semantic_hash": ""
   },
@@ -174,9 +174,27 @@
     "semantic_hash": "4f38fa1efe1d7db420dd8600134a0d83"
   },
   "AGENTS.md": {
-    "mtime": 1794892180.7828162,
-    "seen": 1794892343.140448,
-    "ast_hash": "9bb2f5642e0e4f2f0452713685e71120",
+    "mtime": 1794893393.5677052,
+    "seen": 1794893496.851207,
+    "ast_hash": "66d0c5a36fbe69c1efb505e699d57bfc",
+    "semantic_hash": ""
+  },
+  "core/theme/src/main/java/com/orblabs/zaped/components/ZapedBottomBar.kt": {
+    "mtime": 1794895467.491,
+    "seen": 1794895754.976352,
+    "ast_hash": "715878cf854254b9e3e3bc32eef03b7f",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiModal.kt": {
+    "mtime": 1794895730.5245023,
+    "seen": 1794895754.9763331,
+    "ast_hash": "83bd7e826c46a0a9afcec195132d1d8a",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/tasks/TasksModal.kt": {
+    "mtime": 1794895730.5244823,
+    "seen": 1794895754.976338,
+    "ast_hash": "55fbcf2d3ef0726a6d439b285f9f0cc1",
     "semantic_hash": ""
   }
 }
