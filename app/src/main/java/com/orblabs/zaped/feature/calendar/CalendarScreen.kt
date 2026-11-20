@@ -51,6 +51,7 @@ import com.orblabs.zaped.feature.calendar.components.ViewModeSelector
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 import com.orblabs.zaped.helpers.DateHeader
 import com.orblabs.zaped.helpers.dateHeader
+import com.orblabs.zaped.components.ZapedTopBar
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.ZapedTheme
 import java.time.LocalDate
@@ -108,43 +109,33 @@ private fun CalendarContent(
     val agendaScrollState = rememberLazyListState()
 
     Column(modifier = modifier.fillMaxSize().background(LocalZapedColors.current.bgWhite0)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        ZapedTopBar(
+            title = uiState.dateHeader.title,
+            subtitle = uiState.dateHeader.subtitle,
         ) {
-            DateHeaderTitle(uiState.dateHeader)
+            ViewModeSelector(
+                currentMode = uiState.currentViewMode,
+                onModeSelected = {
+                    showMonthView = false
+                    onViewModeSelected(it)
+                },
+            )
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            IconButton(
+                onClick = { showMonthView = !showMonthView },
+                modifier = Modifier.semantics { contentDescription = "Toggle monthly calendar" },
             ) {
-                ViewModeSelector(
-                    currentMode = uiState.currentViewMode,
-                    onModeSelected = {
-                        showMonthView = false
-                        onViewModeSelected(it)
-                    },
-                )
-
-                IconButton(
-                    onClick = { showMonthView = !showMonthView },
-                    modifier = Modifier.semantics { contentDescription = "Toggle monthly calendar" },
-                ) {
-                    Icon(
-                        imageVector = CalendarMonthIcon,
-                        contentDescription = null,
-                        tint = if (showMonthView) LocalZapedColors.current.primaryBase else LocalZapedColors.current.textStrong950,
-                    )
-                }
-
-                ProfileChip(
-                    initials = uiState.initials,
-                    onClick = onOpenSettings,
+                Icon(
+                    imageVector = CalendarMonthIcon,
+                    contentDescription = null,
+                    tint = if (showMonthView) LocalZapedColors.current.primaryBase else LocalZapedColors.current.textStrong950,
                 )
             }
+
+            ProfileChip(
+                initials = uiState.initials,
+                onClick = onOpenSettings,
+            )
         }
 
         Box(modifier = Modifier.weight(1f)) {
@@ -200,26 +191,6 @@ private fun CalendarContent(
     }
 }
 
-@Composable
-private fun DateHeaderTitle(
-    header: DateHeader,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = header.title,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (header.subtitle.isNotBlank()) {
-            Text(
-                text = header.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalZapedColors.current.textSub600,
-            )
-        }
-    }
-}
 
 @Composable
 private fun ProfileChip(
