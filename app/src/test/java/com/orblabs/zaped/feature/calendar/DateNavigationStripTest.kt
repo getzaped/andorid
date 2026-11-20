@@ -2,7 +2,6 @@ package com.orblabs.zaped.feature.calendar
 
 import com.orblabs.zaped.feature.calendar.components.generateDateItems
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
-import java.time.DayOfWeek
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,13 +49,13 @@ class DateNavigationStripTest {
     }
 
     @Test
-    fun days7ViewModeStartsOnMonday() {
-        val selectedDate = today // 2026-03-30 is a Monday
-        val items = generateDateItems(selectedDate, CalendarViewMode.DAYS_7, today)
+    fun days3ViewModeGenerates3Days() {
+        val selectedDate = today
+        val items = generateDateItems(selectedDate, CalendarViewMode.DAYS_3, today)
 
-        assertEquals(7, items.size)
-        assertEquals(DayOfWeek.MONDAY, items.first().date.dayOfWeek)
-        assertEquals(DayOfWeek.SUNDAY, items.last().date.dayOfWeek)
+        assertEquals(3, items.size)
+        assertEquals(selectedDate, items.first().date)
+        assertEquals(selectedDate.plusDays(2), items.last().date)
     }
 
     @Test

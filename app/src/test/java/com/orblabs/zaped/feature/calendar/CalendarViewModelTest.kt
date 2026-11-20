@@ -53,10 +53,9 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertEquals(CalendarViewMode.DAY_1, state.currentViewMode)
+        assertEquals(CalendarViewMode.SCHEDULED, state.currentViewMode)
         assertFalse(state.is24HourFormat)
-        assertTrue(state.events.isEmpty())
-        assertTrue(state.positionedEventsByDay.containsKey(state.selectedDate))
+        assertFalse(state.events.isEmpty())
     }
 
     @Test
@@ -70,7 +69,6 @@ class CalendarViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(newDate, state.selectedDate)
-        assertTrue(state.positionedEventsByDay.containsKey(newDate))
     }
 
     @Test
