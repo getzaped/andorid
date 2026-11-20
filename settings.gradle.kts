@@ -26,3 +26,5 @@ rootProject.name = "Zaped"
 include(":app")
 include(":core:theme")
 include(":core:auth")
+include(":core:storage")
+include(":core:network")
