@@ -8,9 +8,6 @@ interface SecureStorage {
     fun getAuthToken(): String?
     fun saveAuthToken(token: String)
 
-    fun getRefreshToken(): String?
-    fun saveRefreshToken(token: String)
-
     fun clearTokens()
 
     fun getString(key: String, defaultValue: String? = null): String?

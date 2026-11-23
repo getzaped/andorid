@@ -10,9 +10,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Handles the Get Started flow: signs the user in via [AuthRepository].
- * Navigation to Home is a reaction to the resulting [AuthState.Authenticated]
- * in [com.orblabs.zaped.navigation.ZapedApp].
+ * Handles onboarding authentication flow: Google sign-in via [AuthRepository].
  */
 @HiltViewModel
 class WelcomeViewModel @Inject constructor(
@@ -21,15 +19,9 @@ class WelcomeViewModel @Inject constructor(
 
     val authState: StateFlow<AuthState> = authRepository.authState
 
-    fun getStarted() {
+    fun loginWithGoogle(idToken: String) {
         viewModelScope.launch {
-            authRepository.login(DEMO_EMAIL, DEMO_PASSWORD)
+            authRepository.loginWithGoogle(idToken)
         }
-    }
-
-    private companion object {
-        // Placeholder credentials until a real sign-in UI exists.
-        const val DEMO_EMAIL = "demo@zaped.app"
-        const val DEMO_PASSWORD = "password"
     }
 }

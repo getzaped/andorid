@@ -62,9 +62,8 @@ class KtorAuthPluginTest {
     }
 
     @Test
-    fun tokenRefreshTriggeredOn401() = runTest {
+    fun sessionClearedOn401() = runTest {
         fakeSecureStorage.saveAuthToken("expired_access_token")
-        fakeSecureStorage.saveRefreshToken("valid_refresh_token")
 
         var requestCount = 0
         val capturedHeaders = mutableListOf<String?>()
@@ -73,7 +72,6 @@ class KtorAuthPluginTest {
             requestCount++
             capturedHeaders.add(request.headers[HttpHeaders.Authorization])
             if (requestCount == 1) {
-                fakeSecureStorage.saveAuthToken("new_refreshed_access_token")
                 respond("Unauthorized", HttpStatusCode.Unauthorized, headersOf(HttpHeaders.WWWAuthenticate, "Bearer"))
             } else {
                 respond("OK", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -85,27 +83,22 @@ class KtorAuthPluginTest {
 
         val response = client.get("https://api.zaped.com/user/protected")
 
-        assertEquals(2, requestCount)
+        assertEquals(1, requestCount)
         assertEquals("Bearer expired_access_token", capturedHeaders[0])
-        assertEquals("Bearer new_refreshed_access_token", capturedHeaders[1])
-        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertNull(fakeSecureStorage.getAuthToken()) // Ensures clearTokens was called by refreshTokens block
     }
 }
 
 private class FakeSecureStorage : SecureStorage {
     private var token: String? = null
-    private var refreshToken: String? = null
     private val extra = mutableMapOf<String, String>()
 
     override fun getAuthToken(): String? = token
     override fun saveAuthToken(token: String) { this.token = token }
 
-    override fun getRefreshToken(): String? = refreshToken
-    override fun saveRefreshToken(token: String) { this.refreshToken = token }
-
     override fun clearTokens() {
         token = null
-        refreshToken = null
     }
 
     override fun getString(key: String, defaultValue: String?): String? = extra[key] ?: defaultValue

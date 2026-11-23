@@ -1,6 +1,9 @@
 package com.orblabs.zaped.network.di
 
+import com.orblabs.zaped.network.api.AuthApiService
+import com.orblabs.zaped.network.api.KtorAuthApiService
 import com.orblabs.zaped.network.client.KtorClientFactory
+import com.orblabs.zaped.network.config.NetworkConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,8 +30,17 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideHttpClient(
-        factory: KtorClientFactory
+        factory: KtorClientFactory,
+        networkConfig: NetworkConfig,
     ): HttpClient {
-        return factory.create()
+        return factory.create(baseUrl = networkConfig.baseUrl)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAuthApiService(
+        httpClient: HttpClient
+    ): AuthApiService {
+        return KtorAuthApiService(httpClient)
     }
 }

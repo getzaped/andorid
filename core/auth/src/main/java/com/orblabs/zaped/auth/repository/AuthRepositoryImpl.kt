@@ -2,46 +2,158 @@ package com.orblabs.zaped.auth.repository
 
 import com.orblabs.zaped.auth.model.AuthState
 import com.orblabs.zaped.auth.model.UserProfile
+import com.orblabs.zaped.network.api.AuthApiService
+import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.auth.LoginRequest
+import com.orblabs.zaped.network.model.auth.SocialLoginRequest
+import com.orblabs.zaped.network.model.auth.IdToken
+import com.orblabs.zaped.network.model.auth.SignupRequest
+import com.orblabs.zaped.storage.secure.SecureStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+import com.orblabs.zaped.storage.preferences.AppPreferences
+import com.orblabs.zaped.storage.db.ZapedDatabase
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
 /**
- * In-memory implementation of [AuthRepository]: any non-blank credentials
- * succeed, blank ones produce [AuthState.Error]. Sessions are not persisted.
+ * Implementation of [AuthRepository] backed by [AuthApiService] and [SecureStorage].
  */
 @Singleton
-class AuthRepositoryImpl @Inject constructor() : AuthRepository {
+class AuthRepositoryImpl @Inject constructor(
+    private val authApiService: AuthApiService,
+    private val secureStorage: SecureStorage,
+    private val appPreferences: AppPreferences,
+    private val zapedDatabase: ZapedDatabase,
+) : AuthRepository {
 
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     override val authState: StateFlow<AuthState> = _authState
 
     init {
-        // No persisted session yet, so the initial check resolves immediately.
-        _authState.value = AuthState.Unauthenticated
+        checkInitialSession()
+    }
+
+    private fun checkInitialSession() {
+        val token = secureStorage.getAuthToken()
+        if (!token.isNullOrBlank()) {
+            _authState.value = AuthState.Authenticated(
+                UserProfile(id = "user", email = "session@active")
+            )
+            CoroutineScope(Dispatchers.IO).launch {
+                fetchSession()
+            }
+        } else {
+            _authState.value = AuthState.Unauthenticated
+        }
     }
 
     override suspend fun login(email: String, password: String) {
+        if (email.isBlank()) {
+            _authState.value = AuthState.Error("Email must not be blank")
+            return
+        }
+
         _authState.value = AuthState.Loading
-        _authState.value = authenticate(email)
+        when (val result = authApiService.login(LoginRequest(email = email, password = password))) {
+            is NetworkResult.Success -> {
+                secureStorage.saveAuthToken(result.data.token)
+                _authState.value = AuthState.Authenticated(
+                    UserProfile(
+                        id = result.data.user.id,
+                        email = result.data.user.email,
+                        name = result.data.user.name
+                    )
+                )
+            }
+            is NetworkResult.Error -> {
+                _authState.value = AuthState.Error(result.error.message ?: "Authentication failed")
+            }
+        }
     }
 
-    override suspend fun signup(email: String, password: String) {
+    override suspend fun signup(name: String, email: String, password: String) {
+        if (email.isBlank()) {
+            _authState.value = AuthState.Error("Email must not be blank")
+            return
+        }
+        if (name.isBlank()) {
+            _authState.value = AuthState.Error("Name must not be blank")
+            return
+        }
+
         _authState.value = AuthState.Loading
-        _authState.value = authenticate(email)
+        when (val result = authApiService.signup(SignupRequest(name = name, email = email, password = password))) {
+            is NetworkResult.Success -> {
+                secureStorage.saveAuthToken(result.data.token)
+                _authState.value = AuthState.Authenticated(
+                    UserProfile(
+                        id = result.data.user.id,
+                        email = result.data.user.email,
+                        name = result.data.user.name
+                    )
+                )
+            }
+            is NetworkResult.Error -> {
+                _authState.value = AuthState.Error(result.error.message ?: "Signup failed")
+            }
+        }
+    }
+
+    override suspend fun loginWithGoogle(idToken: String) {
+        _authState.value = AuthState.Loading
+        val request = SocialLoginRequest(provider = "google", idToken = IdToken(token = idToken))
+        when (val result = authApiService.loginWithGoogle(request)) {
+            is NetworkResult.Success -> {
+                secureStorage.saveAuthToken(result.data.token)
+                _authState.value = AuthState.Authenticated(
+                    UserProfile(
+                        id = result.data.user.id,
+                        email = result.data.user.email,
+                        name = result.data.user.name
+                    )
+                )
+            }
+            is NetworkResult.Error -> {
+                _authState.value = AuthState.Error(result.error.message ?: "Google login failed")
+            }
+        }
+    }
+
+    private suspend fun fetchSession() {
+        when (val result = authApiService.getSession()) {
+            is NetworkResult.Success -> {
+                val session = result.data
+                if (session != null) {
+                    _authState.value = AuthState.Authenticated(
+                        UserProfile(
+                            id = session.user.id,
+                            email = session.user.email,
+                            name = session.user.name
+                        )
+                    )
+                } else {
+                    _authState.value = AuthState.Unauthenticated
+                    secureStorage.clearTokens()
+                }
+            }
+            is NetworkResult.Error -> {
+                _authState.value = AuthState.Unauthenticated
+                secureStorage.clearTokens()
+            }
+        }
     }
 
     override suspend fun logout() {
+        authApiService.logout()
+        secureStorage.clearAll()
+        appPreferences.clearAll()
+        zapedDatabase.clearAllTables()
         _authState.value = AuthState.Unauthenticated
     }
-
-    private fun authenticate(email: String): AuthState =
-        if (email.isBlank()) {
-            AuthState.Error("Email must not be blank")
-        } else {
-            AuthState.Authenticated(
-                UserProfile(id = email, email = email),
-            )
-        }
 }

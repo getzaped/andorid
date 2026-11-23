@@ -1,12 +1,8 @@
 package com.orblabs.zaped.feature.onboarding
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,15 +12,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orblabs.zaped.components.ZapedButtonPrimary
+import com.orblabs.zaped.components.ZapedButtonStroke
+import com.orblabs.zaped.feature.auth.GoogleSignInHelper
+import com.orblabs.zaped.BuildConfig
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun WelcomeScreen(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
-    onGetStarted: () -> Unit
+    onNavigateToSignIn: () -> Unit,
+    onNavigateToSignUp: () -> Unit,
+    onGoogleSignIn: (idToken: String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -33,28 +43,59 @@ fun WelcomeScreen(
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
         )
 
         Text(
             text = "Your journey starts here",
-            fontSize = 18.sp,
+            fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(bottom = 48.dp)
         )
 
-        Button(
-            onClick = onGetStarted,
-            enabled = !isLoading,
-            modifier = Modifier.padding(top = 32.dp)
+        ZapedButtonPrimary(
+            onClick = onNavigateToSignIn,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(text = "Sign In", fontSize = 16.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ZapedButtonStroke(
+            onClick = onNavigateToSignUp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(text = "Create Account", fontSize = 16.sp)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ZapedButtonStroke(
+            onClick = {
+                coroutineScope.launch {
+                    val idToken = GoogleSignInHelper.signInWithGoogle(
+                        context = context,
+                        serverClientId = BuildConfig.GOOGLE_CLIENT_ID
+                    )
+                    if (idToken != null) {
+                        onGoogleSignIn(idToken)
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
         ) {
             if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp
-                )
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                Text(text = "Get Started", fontSize = 16.sp)
+                Text(text = "Continue with Google", fontSize = 16.sp)
             }
         }
     }
@@ -63,5 +104,9 @@ fun WelcomeScreen(
 @Composable
 @Preview(showBackground = true)
 fun WelcomeScreenPreview() {
-    WelcomeScreen(onGetStarted = {})
+    WelcomeScreen(
+        onNavigateToSignIn = {},
+        onNavigateToSignUp = {},
+        onGoogleSignIn = {}
+    )
 }

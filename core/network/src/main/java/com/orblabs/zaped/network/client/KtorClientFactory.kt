@@ -37,35 +37,24 @@ class KtorClientFactory @Inject constructor(
             install(Logging) {
                 logger = Logger.DEFAULT
                 level = LogLevel.BODY
+                sanitizeHeader { header -> header == HttpHeaders.Authorization }
             }
 
             install(Auth) {
                 bearer {
+                    sendWithoutRequest { true }
                     loadTokens {
                         val token = secureStorage.getAuthToken()
-                        val refreshToken = secureStorage.getRefreshToken()
                         if (!token.isNullOrBlank()) {
-                            BearerTokens(token, refreshToken ?: "")
+                            BearerTokens(token, "")
                         } else {
                             null
                         }
                     }
 
                     refreshTokens {
-                        val refreshToken = secureStorage.getRefreshToken()
-                        if (refreshToken.isNullOrBlank()) {
-                            secureStorage.clearTokens()
-                            return@refreshTokens null
-                        }
-
-                        val newToken = secureStorage.getAuthToken()
-                        val newRefreshToken = secureStorage.getRefreshToken()
-                        if (!newToken.isNullOrBlank()) {
-                            BearerTokens(newToken, newRefreshToken ?: "")
-                        } else {
-                            secureStorage.clearTokens()
-                            null
-                        }
+                        secureStorage.clearTokens()
+                        null
                     }
                 }
             }
@@ -73,6 +62,10 @@ class KtorClientFactory @Inject constructor(
             defaultRequest {
                 baseUrl?.let { url(it) }
                 header(HttpHeaders.ContentType, "application/json")
+                val token = secureStorage.getAuthToken()
+                if (!token.isNullOrBlank()) {
+                    header("Cookie", "better-auth.session_token=$token")
+                }
             }
         }
     }

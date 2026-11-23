@@ -1,12 +1,8 @@
 package com.orblabs.zaped.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,6 +11,10 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
+import com.orblabs.zaped.feature.auth.SignInScreen
+import com.orblabs.zaped.feature.auth.SignInViewModel
+import com.orblabs.zaped.feature.auth.SignUpScreen
+import com.orblabs.zaped.feature.auth.SignUpViewModel
 import com.orblabs.zaped.feature.onboarding.WelcomeScreen
 import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
 import com.orblabs.zaped.feature.settings.SettingsScreen
@@ -27,26 +27,13 @@ import com.orblabs.zaped.feature.settings.SettingsViewModel
  * - `Authenticated` -> the back stack is replaced by [ZapedNavKey.Main]
  * - `Unauthenticated` -> the back stack is replaced by [ZapedNavKey.Welcome]
  * - `Loading` -> a loader is shown and no back stack is composed
- *
- * This means Get Started only calls [WelcomeViewModel] (login) and Logout only
- * calls [SettingsViewModel] (logout); the screens themselves stay
- * navigation-free.
  */
 @Composable
 fun ZapedApp(modifier: Modifier = Modifier) {
     val rootViewModel: RootViewModel = hiltViewModel()
     val authState by rootViewModel.authState.collectAsStateWithLifecycle()
 
-    when (authState) {
-        is AuthState.Loading -> Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
-
-        else -> ZapedNavHost(authState = authState, modifier = modifier)
-    }
+    ZapedNavHost(authState = authState, modifier = modifier)
 }
 
 @Composable
@@ -81,7 +68,35 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
                 val state by viewModel.authState.collectAsStateWithLifecycle()
                 WelcomeScreen(
                     isLoading = state is AuthState.Loading,
-                    onGetStarted = viewModel::getStarted,
+                    onNavigateToSignIn = { backStack.add(ZapedNavKey.SignIn) },
+                    onNavigateToSignUp = { backStack.add(ZapedNavKey.SignUp) },
+                    onGoogleSignIn = viewModel::loginWithGoogle,
+                )
+            }
+
+            entry<ZapedNavKey.SignIn> {
+                val viewModel: SignInViewModel = hiltViewModel()
+                val state by viewModel.authState.collectAsStateWithLifecycle()
+                val errorMessage = (state as? AuthState.Error)?.message
+                SignInScreen(
+                    isLoading = state is AuthState.Loading,
+                    errorMessage = errorMessage,
+                    onSignIn = viewModel::login,
+                    onGoogleSignIn = viewModel::loginWithGoogle,
+                    onNavigateToSignUp = { backStack.add(ZapedNavKey.SignUp) },
+                )
+            }
+
+            entry<ZapedNavKey.SignUp> {
+                val viewModel: SignUpViewModel = hiltViewModel()
+                val state by viewModel.authState.collectAsStateWithLifecycle()
+                val errorMessage = (state as? AuthState.Error)?.message
+                SignUpScreen(
+                    isLoading = state is AuthState.Loading,
+                    errorMessage = errorMessage,
+                    onSignUp = viewModel::signup,
+                    onGoogleSignUp = viewModel::loginWithGoogle,
+                    onNavigateToSignIn = { backStack.add(ZapedNavKey.SignIn) },
                 )
             }
 

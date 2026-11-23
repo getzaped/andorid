@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -36,12 +39,45 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // Load base URLs from env.properties
+    val envProperties = Properties()
+    val envFile = rootProject.file("env.properties")
+    if (envFile.exists()) {
+        envProperties.load(FileInputStream(envFile))
+    }
+    val stagingUrl = envProperties.getProperty("staging.baseUrl", "https://api.staging.getzaped.com/")
+    val prodUrl = envProperties.getProperty("production.baseUrl", "https://api.zaped.com/")
+    val googleClientId = envProperties.getProperty("google.clientId", "182659852333-0v0ciic6gr6ap8t1vd5d6jcsh2de7pfb.apps.googleusercontent.com")
+
+    flavorDimensions += "environment"
+    productFlavors {
+        create("staging") {
+            dimension = "environment"
+            applicationIdSuffix = ".staging"
+            buildConfigField("String", "BASE_URL", "\"$stagingUrl\"")
+            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+        }
+        create("production") {
+            dimension = "environment"
+            buildConfigField("String", "BASE_URL", "\"$prodUrl\"")
+            buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+        }
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 }
 
 dependencies {
     implementation(project(":core:theme"))
     implementation(project(":core:auth"))
+    implementation(project(":core:network"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -54,6 +90,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services.auth)
+    implementation(libs.googleid)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)

@@ -160,7 +160,8 @@ class CalendarViewModelTest {
         }
 
         override suspend fun login(email: String, password: String) {}
-        override suspend fun signup(email: String, password: String) {}
+        override suspend fun signup(name: String, email: String, password: String) {}
+        override suspend fun loginWithGoogle(idToken: String) {}
         override suspend fun logout() { _authState.value = AuthState.Unauthenticated }
     }
 }
