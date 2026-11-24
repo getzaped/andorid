@@ -1,7 +1,10 @@
 package com.orblabs.zaped.feature.tasks
 
+import com.orblabs.zaped.network.api.CalendarApiService
 import com.orblabs.zaped.network.api.TodoApiService
 import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.calendar.CalendarEventDto
+import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import com.orblabs.zaped.network.model.tasks.TodoDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,12 +26,13 @@ class TasksViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val fakeTodoApiService = FakeTodoApiService()
+    private val fakeCalendarApiService = FakeCalendarApiService()
     private lateinit var viewModel: TasksViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = TasksViewModel(fakeTodoApiService)
+        viewModel = TasksViewModel(fakeTodoApiService, fakeCalendarApiService)
     }
 
     @After
@@ -120,12 +124,40 @@ class TasksViewModelTest {
         var createResponse: NetworkResult<TodoDto> = NetworkResult.Success(
             TodoDto(id = "1", text = "", completed = false, createdAt = "", listId = "")
         )
+        var deleteResponse: NetworkResult<TodoDto> = NetworkResult.Success(
+            TodoDto(id = "1", text = "", completed = false, createdAt = "", listId = "")
+        )
 
         override suspend fun getTodos(): NetworkResult<List<TodoDto>> {
             return response
         }
 
         override suspend fun createTodo(request: com.orblabs.zaped.network.model.tasks.CreateTodoRequest): NetworkResult<TodoDto> {
+            return createResponse
+        }
+
+        override suspend fun deleteTodo(id: String): NetworkResult<TodoDto> {
+            return deleteResponse
+        }
+    }
+
+    private class FakeCalendarApiService : CalendarApiService {
+        var createResponse: NetworkResult<CalendarEventDto> = NetworkResult.Success(
+            CalendarEventDto(id = "cal-1", title = "")
+        )
+
+        override suspend fun getEvents(
+            from: String,
+            to: String,
+            fromDay: String,
+            toDay: String,
+        ): NetworkResult<List<CalendarEventDto>> {
+            return NetworkResult.Success(emptyList())
+        }
+
+        override suspend fun createEvent(
+            request: CreateCalendarEventRequest,
+        ): NetworkResult<CalendarEventDto> {
             return createResponse
         }
     }

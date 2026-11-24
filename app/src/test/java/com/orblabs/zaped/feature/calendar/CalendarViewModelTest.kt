@@ -240,5 +240,11 @@ class CalendarViewModelTest {
         ): NetworkResult<List<CalendarEventDto>> {
             return response
         }
+
+        override suspend fun createEvent(
+            request: com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest,
+        ): NetworkResult<com.orblabs.zaped.network.model.calendar.CalendarEventDto> {
+            return NetworkResult.Success(com.orblabs.zaped.network.model.calendar.CalendarEventDto(id = "cal-1", title = request.title))
+        }
     }
 }

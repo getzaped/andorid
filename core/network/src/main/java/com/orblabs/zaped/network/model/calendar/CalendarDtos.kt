@@ -15,6 +15,37 @@ data class AttendeeDto(
 )
 
 @Serializable
+data class CalendarEventTimesDto(
+    @SerialName("startsAt") val startsAt: String? = null,
+    @SerialName("endsAt") val endsAt: String? = null,
+    @SerialName("timeZone") val timeZone: String? = null,
+    @SerialName("startDate") val startDate: String? = null,
+    @SerialName("endDate") val endDate: String? = null,
+)
+
+@Serializable
+data class CreateCalendarEventRequest(
+    @SerialName("title") val title: String,
+    @SerialName("times") val times: CalendarEventTimesDto,
+    @SerialName("calendarId") val calendarId: String? = null,
+    @SerialName("description") val description: String? = null,
+    @SerialName("location") val location: String? = null,
+)
+
+@Serializable
+data class UpdateCalendarEventRequest(
+    @SerialName("title") val title: String? = null,
+    @SerialName("description") val description: String? = null,
+    @SerialName("location") val location: String? = null,
+    @SerialName("times") val times: CalendarEventTimesDto? = null,
+)
+
+@Serializable
+data class DeleteCalendarEventResponse(
+    @SerialName("id") val id: String,
+)
+
+@Serializable
 data class CalendarEventDto(
     @SerialName("id") val id: String,
     @SerialName("calendarId") val calendarId: String = "",

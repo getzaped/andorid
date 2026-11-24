@@ -8,5 +8,8 @@ object ApiEndpoints {
     const val SIGN_OUT = "/api/auth/sign-out"
     const val GET_SESSION = "/api/auth/get-session"
     const val GET_CALENDAR_EVENTS = "/v1/calendar/events"
+    const val POST_CALENDAR_EVENTS = "/v1/calendar/events"
+    const val DELETE_CALENDAR_EVENTS = "/v1/calendar/events"
+    const val PATCH_CALENDAR_EVENTS = "/v1/calendar/events"
     const val GET_TODOS = "/v1/todos"
 }

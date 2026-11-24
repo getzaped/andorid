@@ -30,6 +30,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -239,6 +242,7 @@ fun TasksScreen(
         taskGroups = uiState.taskGroups,
         onTaskCheckedChange = viewModel::toggleTaskCompletion,
         onSaveTask = viewModel::addTask,
+        onDeleteTask = viewModel::deleteTask,
         modifier = modifier,
     )
 }
@@ -248,6 +252,7 @@ private fun TasksContent(
     taskGroups: List<TaskGroup>,
     onTaskCheckedChange: (taskId: String, isChecked: Boolean) -> Unit,
     onSaveTask: (title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) -> Unit,
+    onDeleteTask: (taskId: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val zapedColors = LocalZapedColors.current
@@ -316,10 +321,46 @@ private fun TasksContent(
                 contentPadding = PaddingValues(bottom = 100.dp),
             ) {
                 items(visibleTasks, key = { task -> task.id }) { task ->
-                    TaskRow(
-                        task = task,
-                        onCheckedChange = { isChecked ->
-                            onTaskCheckedChange(task.id, isChecked)
+                    var hasDeleted by remember { mutableStateOf(false) }
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.StartToEnd && !hasDeleted) {
+                                hasDeleted = true
+                                onDeleteTask(task.id)
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                    )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            val zapedColors = LocalZapedColors.current
+                            val isDeleting = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                            val color = if (isDeleting) zapedColors.priorityHigh else zapedColors.bgWhite0
+                            val textColor = if (isDeleting) zapedColors.textOnAccent else zapedColors.bgWhite0
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(color)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(
+                                    text = "Delete",
+                                    color = textColor,
+                                    style = ZapedTypography.labelLarge,
+                                )
+                            }
+                        },
+                        content = {
+                            TaskRow(
+                                task = task,
+                                onCheckedChange = { isChecked ->
+                                    onTaskCheckedChange(task.id, isChecked)
+                                },
+                            )
                         },
                     )
                 }
@@ -452,7 +493,7 @@ private fun TaskRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (highlightOverdue) zapedColors.bgWeak50 else Color.Transparent)
+            .background(if (highlightOverdue) zapedColors.bgWeak50 else zapedColors.bgWhite0)
             .toggleable(
                 value = task.isCompleted,
                 role = Role.Checkbox,

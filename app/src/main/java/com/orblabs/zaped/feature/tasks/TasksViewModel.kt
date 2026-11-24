@@ -2,8 +2,11 @@ package com.orblabs.zaped.feature.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orblabs.zaped.network.api.CalendarApiService
 import com.orblabs.zaped.network.api.TodoApiService
 import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
+import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import com.orblabs.zaped.network.model.tasks.CreateTodoRequest
 import com.orblabs.zaped.network.model.tasks.TodoDto
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +32,7 @@ internal data class TasksUiState(
 @HiltViewModel
 class TasksViewModel @Inject constructor(
     private val todoApiService: TodoApiService,
+    private val calendarApiService: CalendarApiService,
 ) : ViewModel() {
 
     private val _rawTodos = MutableStateFlow<List<TodoDto>>(emptyList())
@@ -71,6 +75,24 @@ class TasksViewModel @Inject constructor(
         }
     }
 
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch {
+            when (val result = todoApiService.deleteTodo(taskId)) {
+                is NetworkResult.Success -> {
+                    _rawTodos.value = _rawTodos.value.filter { it.id != taskId }
+                }
+                is NetworkResult.Error -> {
+                    // Fallback to local removal if network fails
+                    _rawTodos.value = _rawTodos.value.filter { it.id != taskId }
+                }
+            }
+        }
+    }
+
+    fun deleteTodo(taskId: String) = deleteTask(taskId)
+    fun removeTask(taskId: String) = deleteTask(taskId)
+    fun removeTodo(taskId: String) = deleteTask(taskId)
+
     fun addTask(title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) {
         val dueOnStr = dateMillis?.let {
             Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toString()
@@ -106,6 +128,35 @@ class TasksViewModel @Inject constructor(
                     )
                     _rawTodos.value = _rawTodos.value + fallbackTodo
                 }
+            }
+        }
+
+        // Mirror the task as a calendar event when a date is provided.
+        if (dateMillis != null) {
+            val zone = ZoneId.systemDefault()
+            val localDate = Instant.ofEpochMilli(dateMillis).atZone(zone).toLocalDate()
+            val times = if (hour != null && minute != null) {
+                val startInstant = localDate.atTime(hour, minute).atZone(zone).toInstant()
+                val endInstant = startInstant.plusSeconds(3600) // default 1-hour duration
+                CalendarEventTimesDto(
+                    startsAt = startInstant.toString(),
+                    endsAt = endInstant.toString(),
+                    timeZone = zone.id,
+                )
+            } else {
+                CalendarEventTimesDto(
+                    startDate = localDate.toString(),
+                    endDate = localDate.toString(),
+                )
+            }
+
+            viewModelScope.launch {
+                calendarApiService.createEvent(
+                    CreateCalendarEventRequest(
+                        title = title,
+                        times = times,
+                    ),
+                )
             }
         }
     }
