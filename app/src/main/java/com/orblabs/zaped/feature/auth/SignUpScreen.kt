@@ -31,6 +31,7 @@ fun SignUpScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    var googleError by remember { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -57,9 +58,10 @@ fun SignUpScreen(
             modifier = Modifier.padding(bottom = 24.dp)
         )
 
-        if (!errorMessage.isNullOrBlank()) {
+        val shownError = errorMessage ?: googleError
+        if (!shownError.isNullOrBlank()) {
             Text(
-                text = errorMessage,
+                text = shownError,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
@@ -116,12 +118,14 @@ fun SignUpScreen(
         ZapedButtonStroke(
             onClick = {
                 coroutineScope.launch {
-                    val idToken = GoogleSignInHelper.signInWithGoogle(
+                    googleError = null
+                    when (val result = GoogleSignInHelper.signInWithGoogle(
                         context = context,
                         serverClientId = BuildConfig.GOOGLE_CLIENT_ID
-                    )
-                    if (idToken != null) {
-                        onGoogleSignUp(idToken)
+                    )) {
+                        is GoogleSignInResult.Success -> onGoogleSignUp(result.idToken)
+                        is GoogleSignInResult.Failure -> googleError = result.message
+                        GoogleSignInResult.Cancelled -> Unit
                     }
                 }
             },
