@@ -29,33 +29,11 @@ class KtorAuthApiService(
 ) : AuthApiService {
 
     private fun processResponseToken(response: io.ktor.client.statement.HttpResponse, body: AuthResponse): AuthResponse {
-        if (body.token.isNotBlank()) {
+        val signedToken = response.headers["set-auth-token"]
+        if (signedToken.isNullOrBlank()) {
             return body
         }
-        val customHeader = response.headers["set-auth-token"] ?: response.headers["Set-Auth-Token"]
-        if (!customHeader.isNullOrBlank()) {
-            return body.copy(token = customHeader)
-        }
-        val cookieHeaders = response.headers.getAll("Set-Cookie")
-        if (cookieHeaders != null) {
-            for (cookieHeader in cookieHeaders) {
-                val extracted = cookieHeader.split(";")
-                    .firstOrNull { it.contains("session_token=") || it.contains("token=") }
-                    ?.substringAfter("=")
-                    ?.trim()
-                if (!extracted.isNullOrBlank()) {
-                    return body.copy(token = extracted)
-                }
-            }
-        }
-        val authHeader = response.headers["authorization"] ?: response.headers["Authorization"]
-        if (!authHeader.isNullOrBlank()) {
-            val bearer = authHeader.removePrefix("Bearer ").removePrefix("bearer ").trim()
-            if (bearer.isNotBlank()) {
-                return body.copy(token = bearer)
-            }
-        }
-        return body
+        return body.copy(token = signedToken)
     }
 
     override suspend fun login(request: LoginRequest): NetworkResult<AuthResponse> = safeApiCall {

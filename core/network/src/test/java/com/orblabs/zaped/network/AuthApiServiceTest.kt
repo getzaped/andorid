@@ -51,9 +51,12 @@ class AuthApiServiceTest {
         val mockEngine = MockEngine { request ->
             assertEquals("/api/auth/sign-in/social", request.url.encodedPath)
             respond(
-                content = """{"token":"google_jwt_789","user":{"id":"u2","email":"google@example.com","name":"Google User","emailVerified":true},"redirect":false}""",
+                content = """{"token":"raw_session_token","user":{"id":"u2","email":"google@example.com","name":"Google User","emailVerified":true},"redirect":false}""",
                 status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType to listOf("application/json"))
+                headers = headersOf(
+                    HttpHeaders.ContentType to listOf("application/json"),
+                    "set-auth-token" to listOf("raw_session_token.signature")
+                )
             )
         }
 
@@ -70,9 +73,33 @@ class AuthApiServiceTest {
 
         assertTrue(result is NetworkResult.Success)
         val response = (result as NetworkResult.Success).data
-        assertEquals("google_jwt_789", response.token)
+        assertEquals("raw_session_token.signature", response.token)
         assertEquals("google@example.com", response.user?.email)
         assertEquals("Google User", response.user?.name)
+    }
+
+    @Test
+    fun loginWithGoogleRejectedReturnsError() = runTest {
+        val mockEngine = MockEngine {
+            respond(
+                content = """{"message":"Invalid token","code":"INVALID_TOKEN"}""",
+                status = HttpStatusCode.Unauthorized,
+                headers = headersOf(HttpHeaders.ContentType to listOf("application/json"))
+            )
+        }
+
+        val factory = KtorClientFactory(DummySecureStorage(), json)
+        val client = factory.create(engine = mockEngine, baseUrl = "https://api.staging.getzaped.com/")
+        val apiService = KtorAuthApiService(client)
+
+        val result = apiService.loginWithGoogle(
+            com.orblabs.zaped.network.model.auth.SocialLoginRequest(
+                provider = "google",
+                idToken = com.orblabs.zaped.network.model.auth.IdToken(token = "wrong_audience_token")
+            )
+        )
+
+        assertTrue(result is NetworkResult.Error)
     }
 }
 
