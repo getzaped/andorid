@@ -30,6 +30,8 @@ class KtorClientFactory @Inject constructor(
         baseUrl: String? = null,
     ): HttpClient {
         return HttpClient(engine) {
+            expectSuccess = true
+
             install(ContentNegotiation) {
                 json(json)
             }
@@ -62,10 +64,6 @@ class KtorClientFactory @Inject constructor(
             defaultRequest {
                 baseUrl?.let { url(it) }
                 header(HttpHeaders.ContentType, "application/json")
-                val token = secureStorage.getAuthToken()
-                if (!token.isNullOrBlank()) {
-                    header("Cookie", "better-auth.session_token=$token")
-                }
             }
         }
     }

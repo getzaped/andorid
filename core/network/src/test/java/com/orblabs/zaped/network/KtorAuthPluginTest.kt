@@ -3,15 +3,18 @@ package com.orblabs.zaped.network
 import com.orblabs.zaped.network.client.KtorClientFactory
 import com.orblabs.zaped.storage.secure.SecureStorage
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 
@@ -81,11 +84,13 @@ class KtorAuthPluginTest {
         val factory = KtorClientFactory(fakeSecureStorage, json)
         val client = factory.create(engine = mockEngine)
 
-        val response = client.get("https://api.zaped.com/user/protected")
+        val error = assertThrows(ClientRequestException::class.java) {
+            runBlocking { client.get("https://api.zaped.com/user/protected") }
+        }
 
         assertEquals(1, requestCount)
         assertEquals("Bearer expired_access_token", capturedHeaders[0])
-        assertEquals(HttpStatusCode.Unauthorized, response.status)
+        assertEquals(HttpStatusCode.Unauthorized, error.response.status)
         assertNull(fakeSecureStorage.getAuthToken()) // Ensures clearTokens was called by refreshTokens block
     }
 }

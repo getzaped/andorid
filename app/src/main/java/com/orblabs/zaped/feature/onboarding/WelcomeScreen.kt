@@ -5,6 +5,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -15,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.orblabs.zaped.components.ZapedButtonPrimary
 import com.orblabs.zaped.components.ZapedButtonStroke
 import com.orblabs.zaped.feature.auth.GoogleSignInHelper
+import com.orblabs.zaped.feature.auth.GoogleSignInResult
 import com.orblabs.zaped.BuildConfig
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +35,7 @@ fun WelcomeScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    var googleError by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier
@@ -53,6 +59,15 @@ fun WelcomeScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = 48.dp)
         )
+
+        googleError?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+        }
 
         ZapedButtonPrimary(
             onClick = onNavigateToSignIn,
@@ -79,12 +94,14 @@ fun WelcomeScreen(
         ZapedButtonStroke(
             onClick = {
                 coroutineScope.launch {
-                    val idToken = GoogleSignInHelper.signInWithGoogle(
+                    googleError = null
+                    when (val result = GoogleSignInHelper.signInWithGoogle(
                         context = context,
                         serverClientId = BuildConfig.GOOGLE_CLIENT_ID
-                    )
-                    if (idToken != null) {
-                        onGoogleSignIn(idToken)
+                    )) {
+                        is GoogleSignInResult.Success -> onGoogleSignIn(result.idToken)
+                        is GoogleSignInResult.Failure -> googleError = result.message
+                        GoogleSignInResult.Cancelled -> Unit
                     }
                 }
             },
