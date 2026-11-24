@@ -50,7 +50,7 @@ android {
     }
     val stagingUrl = envProperties.getProperty("staging.baseUrl", "https://api.staging.getzaped.com/")
     val prodUrl = envProperties.getProperty("production.baseUrl", "https://api.zaped.com/")
-    val googleClientId = envProperties.getProperty("google.clientId", "182659852333-0v0ciic6gr6ap8t1vd5d6jcsh2de7pfb.apps.googleusercontent.com")
+    val googleClientId = envProperties.getProperty("google.clientId", "182659852333-cet8k2es77akpcq0hu8oepavno94c0rr.apps.googleusercontent.com")
 
     flavorDimensions += "environment"
     productFlavors {

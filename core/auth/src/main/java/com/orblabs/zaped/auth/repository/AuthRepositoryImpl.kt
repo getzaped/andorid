@@ -4,6 +4,7 @@ import com.orblabs.zaped.auth.model.AuthState
 import com.orblabs.zaped.auth.model.UserProfile
 import com.orblabs.zaped.network.api.AuthApiService
 import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.NetworkError
 import com.orblabs.zaped.network.model.auth.LoginRequest
 import com.orblabs.zaped.network.model.auth.SocialLoginRequest
 import com.orblabs.zaped.network.model.auth.IdToken
@@ -20,6 +21,7 @@ import com.orblabs.zaped.storage.db.ZapedDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Implementation of [AuthRepository] backed by [AuthApiService] and [SecureStorage].
@@ -62,14 +64,22 @@ class AuthRepositoryImpl @Inject constructor(
         _authState.value = AuthState.Loading
         when (val result = authApiService.login(LoginRequest(email = email, password = password))) {
             is NetworkResult.Success -> {
-                secureStorage.saveAuthToken(result.data.token)
-                _authState.value = AuthState.Authenticated(
-                    UserProfile(
-                        id = result.data.user.id,
-                        email = result.data.user.email,
-                        name = result.data.user.name
+                val token = result.data.token
+                if (token.isNotBlank()) {
+                    secureStorage.saveAuthToken(token)
+                }
+                val user = result.data.user
+                if (user != null) {
+                    _authState.value = AuthState.Authenticated(
+                        UserProfile(
+                            id = user.id,
+                            email = user.email,
+                            name = user.name
+                        )
                     )
-                )
+                } else {
+                    _authState.value = AuthState.Error("User session not found")
+                }
             }
             is NetworkResult.Error -> {
                 _authState.value = AuthState.Error(result.error.message ?: "Authentication failed")
@@ -90,14 +100,22 @@ class AuthRepositoryImpl @Inject constructor(
         _authState.value = AuthState.Loading
         when (val result = authApiService.signup(SignupRequest(name = name, email = email, password = password))) {
             is NetworkResult.Success -> {
-                secureStorage.saveAuthToken(result.data.token)
-                _authState.value = AuthState.Authenticated(
-                    UserProfile(
-                        id = result.data.user.id,
-                        email = result.data.user.email,
-                        name = result.data.user.name
+                val token = result.data.token
+                if (token.isNotBlank()) {
+                    secureStorage.saveAuthToken(token)
+                }
+                val user = result.data.user
+                if (user != null) {
+                    _authState.value = AuthState.Authenticated(
+                        UserProfile(
+                            id = user.id,
+                            email = user.email,
+                            name = user.name
+                        )
                     )
-                )
+                } else {
+                    _authState.value = AuthState.Error("User session not found")
+                }
             }
             is NetworkResult.Error -> {
                 _authState.value = AuthState.Error(result.error.message ?: "Signup failed")
@@ -110,14 +128,22 @@ class AuthRepositoryImpl @Inject constructor(
         val request = SocialLoginRequest(provider = "google", idToken = IdToken(token = idToken))
         when (val result = authApiService.loginWithGoogle(request)) {
             is NetworkResult.Success -> {
-                secureStorage.saveAuthToken(result.data.token)
-                _authState.value = AuthState.Authenticated(
-                    UserProfile(
-                        id = result.data.user.id,
-                        email = result.data.user.email,
-                        name = result.data.user.name
+                val token = result.data.token
+                if (token.isNotBlank()) {
+                    secureStorage.saveAuthToken(token)
+                }
+                val user = result.data.user
+                if (user != null) {
+                    _authState.value = AuthState.Authenticated(
+                        UserProfile(
+                            id = user.id,
+                            email = user.email,
+                            name = user.name
+                        )
                     )
-                )
+                } else {
+                    _authState.value = AuthState.Error("User details missing in social login response")
+                }
             }
             is NetworkResult.Error -> {
                 _authState.value = AuthState.Error(result.error.message ?: "Google login failed")
@@ -143,17 +169,21 @@ class AuthRepositoryImpl @Inject constructor(
                 }
             }
             is NetworkResult.Error -> {
-                _authState.value = AuthState.Unauthenticated
-                secureStorage.clearTokens()
+                if (result.error is NetworkError.Unauthorized || (result.error as? NetworkError.HttpError)?.statusCode == 401) {
+                    _authState.value = AuthState.Unauthenticated
+                    secureStorage.clearTokens()
+                }
             }
         }
     }
 
     override suspend fun logout() {
         authApiService.logout()
-        secureStorage.clearAll()
-        appPreferences.clearAll()
-        zapedDatabase.clearAllTables()
+        withContext(Dispatchers.IO) {
+            secureStorage.clearAll()
+            appPreferences.clearAll()
+            zapedDatabase.clearAllTables()
+        }
         _authState.value = AuthState.Unauthenticated
     }
 }

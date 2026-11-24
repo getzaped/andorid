@@ -54,6 +54,9 @@ import com.orblabs.zaped.components.ZapedTaskRow
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.ZapedTypography
 
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 // --- Placeholder Icons ---
 private inline fun placeholderIcon(
     name: String,
@@ -96,29 +99,6 @@ private val DateRangeIcon = placeholderIcon("DateRange") {
     }
 }
 
-private val PRHubIcon = placeholderIcon("PRHub") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(18f, 15f); arcTo(3f, 3f, 0f, false, false, 15f, 18f); arcTo(3f, 3f, 0f, false, false, 18f, 21f)
-        arcTo(3f, 3f, 0f, false, false, 21f, 18f); arcTo(3f, 3f, 0f, false, false, 18f, 15f); close()
-        moveTo(6f, 3f); arcTo(3f, 3f, 0f, false, false, 3f, 6f); arcTo(3f, 3f, 0f, false, false, 6f, 9f)
-        arcTo(3f, 3f, 0f, false, false, 9f, 6f); arcTo(3f, 3f, 0f, false, false, 6f, 3f); close()
-        moveTo(6f, 15f); arcTo(3f, 3f, 0f, false, false, 3f, 18f); arcTo(3f, 3f, 0f, false, false, 6f, 21f)
-        arcTo(3f, 3f, 0f, false, false, 9f, 18f); arcTo(3f, 3f, 0f, false, false, 6f, 15f); close()
-        moveTo(7f, 9f); lineTo(7f, 15f); lineTo(5f, 15f); lineTo(5f, 9f); close()
-        moveTo(16f, 15f); lineTo(16f, 11f); arcTo(4f, 4f, 0f, false, false, 12f, 7f); lineTo(9f, 7f)
-        lineTo(9f, 5f); lineTo(12f, 5f); arcTo(6f, 6f, 0f, false, true, 18f, 11f); lineTo(18f, 15f); close()
-    }
-}
-
-private val RepeatIcon = placeholderIcon("Repeat") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(7f, 7f); lineTo(15f, 7f); lineTo(15f, 10f); lineTo(19f, 6f); lineTo(15f, 2f); lineTo(15f, 5f)
-        lineTo(5f, 5f); lineTo(5f, 11f); lineTo(7f, 11f); close()
-        moveTo(17f, 17f); lineTo(9f, 17f); lineTo(9f, 14f); lineTo(5f, 18f); lineTo(9f, 22f); lineTo(9f, 19f)
-        lineTo(19f, 19f); lineTo(19f, 13f); lineTo(17f, 13f); close()
-    }
-}
-
 private val AddIcon = placeholderIcon("Add") {
     path(fill = SolidColor(Color.Black)) {
         moveTo(19f, 13f); lineTo(13f, 13f); lineTo(13f, 19f); lineTo(11f, 19f); lineTo(11f, 13f)
@@ -130,12 +110,12 @@ private val AddIcon = placeholderIcon("Add") {
 // --- Data Models ---
 
 data class TaskItem(
-    val id: Int,
+    val id: String,
     val title: String,
     val isCompleted: Boolean,
     val timeText: String,
-    val timeIcon: ImageVector,
-    val priorityText: String,
+    val timeIcon: ImageVector = ScheduleIcon,
+    val priorityText: String = "P1",
     val priorityIcon: ImageVector = FlagIcon,
     val overdue: Boolean = false,
     val isUnscheduled: Boolean = false,
@@ -150,80 +130,35 @@ data class TaskGroup(
 // --- Screen ---
 
 @Composable
-fun TasksScreen(modifier: Modifier = Modifier) {
-    val zapedColors = LocalZapedColors.current
+fun TasksScreen(
+    modifier: Modifier = Modifier,
+    viewModel: TasksViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    TasksContent(
+        taskGroups = uiState.taskGroups,
+        onTaskCheckedChange = viewModel::toggleTaskCompletion,
+        onSaveTask = viewModel::addTask,
+        modifier = modifier,
+    )
+}
 
-    // Dummy data matching the HTML structure without categories
+@Composable
+private fun TasksContent(
+    taskGroups: List<TaskGroup>,
+    onTaskCheckedChange: (taskId: String, isChecked: Boolean) -> Unit,
+    onSaveTask: (title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
     var showAddSheet by remember { mutableStateOf(false) }
-    var taskGroups by remember {
-        mutableStateOf(
-            listOf(
-                TaskGroup(
-                    title = "Overdue",
-                    isOverdue = true,
-                    tasks = listOf(
-                        TaskItem(
-                            id = 1,
-                            title = "Send invoice to Northwind",
-                            isCompleted = false,
-                            timeText = "Yesterday",
-                            timeIcon = DateRangeIcon,
-                            priorityText = "P1",
-                            overdue = true
-                        )
-                    )
-                ),
-                TaskGroup(
-                    title = "Today",
-                    isOverdue = false,
-                    tasks = listOf(
-                        TaskItem(
-                            id = 2,
-                            title = "Prep slides for design crit",
-                            isCompleted = true,
-                            timeText = "10:00",
-                            timeIcon = ScheduleIcon,
-                            priorityText = "P2"
-                        ),
-                        TaskItem(
-                            id = 3,
-                            title = "Draft pitch deck",
-                            isCompleted = false,
-                            timeText = "~2h · unscheduled",
-                            timeIcon = ScheduleIcon,
-                            priorityText = "P1",
-                            isUnscheduled = true
-                        ),
-                        TaskItem(
-                            id = 4,
-                            title = "Review Priya's PR #482",
-                            isCompleted = false,
-                            timeText = "GitHub",
-                            timeIcon = PRHubIcon,
-                            priorityText = "P2"
-                        ),
-                        TaskItem(
-                            id = 5,
-                            title = "Book flights to Lisbon",
-                            isCompleted = false,
-                            timeText = "Before Fri",
-                            timeIcon = RepeatIcon,
-                            priorityText = "P3"
-                        )
-                    )
-                ),
-                TaskGroup(
-                    title = "Tomorrow",
-                    isOverdue = false,
-                    tasks = listOf() // 2 items in HTML, leaving empty to just show group header
-                ),
-                TaskGroup(
-                    title = "Unassigned",
-                    isOverdue = false,
-                    tasks = listOf()
-                )
-            )
-        )
+
+    val openCount = taskGroups.sumOf { g -> g.tasks.count { !it.isCompleted } }
+    val overdueCount = taskGroups.filter { it.isOverdue }.sumOf { g -> g.tasks.count { !it.isCompleted } }
+    val subtitleText = when {
+        openCount == 0 -> "No open tasks"
+        overdueCount > 0 -> "$openCount open · $overdueCount overdue"
+        else -> "$openCount open"
     }
 
     Column(
@@ -234,7 +169,7 @@ fun TasksScreen(modifier: Modifier = Modifier) {
         // Header (Title and Subtitle)
         ZapedTopBar(
             title = "Tasks",
-            subtitle = "5 open · 1 overdue"
+            subtitle = subtitleText
         ) {
             IconButton(onClick = { showAddSheet = true }) {
                 Icon(
@@ -265,9 +200,9 @@ fun TasksScreen(modifier: Modifier = Modifier) {
                         Text(
                             text = group.title,
                             style = ZapedTypography.titleSmall,
-                            color = if (group.isOverdue) zapedColors.textSub600 else zapedColors.textSub600 // Can adjust style if needed
+                            color = if (group.isOverdue) zapedColors.textSub600 else zapedColors.textSub600
                         )
-                        val count = if (group.title == "Tomorrow") "2" else group.tasks.size.toString()
+                        val count = group.tasks.size.toString()
                         Text(
                             text = count,
                             style = ZapedTypography.bodySmall,
@@ -277,17 +212,12 @@ fun TasksScreen(modifier: Modifier = Modifier) {
                 }
 
                 // Group Tasks
-                items(group.tasks) { task ->
+                items(group.tasks, key = { it.id }) { task ->
                     ZapedTaskRow(
                         title = task.title,
                         checked = task.isCompleted,
                         onCheckedChange = { isChecked ->
-                            // Simple local toggle logic
-                            taskGroups = taskGroups.map { g ->
-                                g.copy(tasks = g.tasks.map { t ->
-                                    if (t.id == task.id) t.copy(isCompleted = isChecked) else t
-                                })
-                            }
+                            onTaskCheckedChange(task.id, isChecked)
                         },
                         metaContent = {
                             TaskMetadataRow(task = task)
@@ -306,22 +236,7 @@ fun TasksScreen(modifier: Modifier = Modifier) {
     if (showAddSheet) {
         AddTaskBottomSheet(
             onDismiss = { showAddSheet = false },
-            onSaveTask = { title, _, _, _, priority ->
-                val newTask = TaskItem(
-                    id = (taskGroups.flatMap { it.tasks }.maxOfOrNull { it.id } ?: 0) + 1,
-                    title = title,
-                    isCompleted = false,
-                    timeText = "Just now",
-                    timeIcon = ScheduleIcon,
-                    priorityText = "P$priority"
-                )
-                // Defaulting to "Today" for demo purposes
-                taskGroups = taskGroups.map { group ->
-                    if (group.title == "Today") {
-                        group.copy(tasks = group.tasks + newTask)
-                    } else group
-                }
-            }
+            onSaveTask = onSaveTask,
         )
     }
 }

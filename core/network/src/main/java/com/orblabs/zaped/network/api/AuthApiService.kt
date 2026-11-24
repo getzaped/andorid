@@ -28,13 +28,42 @@ class KtorAuthApiService(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : AuthApiService {
 
+    private fun processResponseToken(response: io.ktor.client.statement.HttpResponse, body: AuthResponse): AuthResponse {
+        if (body.token.isNotBlank()) {
+            return body
+        }
+        val customHeader = response.headers["set-auth-token"] ?: response.headers["Set-Auth-Token"]
+        if (!customHeader.isNullOrBlank()) {
+            return body.copy(token = customHeader)
+        }
+        val cookieHeaders = response.headers.getAll("Set-Cookie")
+        if (cookieHeaders != null) {
+            for (cookieHeader in cookieHeaders) {
+                val extracted = cookieHeader.split(";")
+                    .firstOrNull { it.contains("session_token=") || it.contains("token=") }
+                    ?.substringAfter("=")
+                    ?.trim()
+                if (!extracted.isNullOrBlank()) {
+                    return body.copy(token = extracted)
+                }
+            }
+        }
+        val authHeader = response.headers["authorization"] ?: response.headers["Authorization"]
+        if (!authHeader.isNullOrBlank()) {
+            val bearer = authHeader.removePrefix("Bearer ").removePrefix("bearer ").trim()
+            if (bearer.isNotBlank()) {
+                return body.copy(token = bearer)
+            }
+        }
+        return body
+    }
+
     override suspend fun login(request: LoginRequest): NetworkResult<AuthResponse> = safeApiCall {
         val response = httpClient.post(ApiEndpoints.SIGN_IN_EMAIL) {
             setBody(request)
         }
         val body = response.body<AuthResponse>()
-        val headerToken = response.headers["set-auth-token"]
-        if (!headerToken.isNullOrBlank()) body.copy(token = headerToken) else body
+        processResponseToken(response, body)
     }
 
     override suspend fun signup(request: SignupRequest): NetworkResult<AuthResponse> = safeApiCall {
@@ -42,8 +71,7 @@ class KtorAuthApiService(
             setBody(request)
         }
         val body = response.body<AuthResponse>()
-        val headerToken = response.headers["set-auth-token"]
-        if (!headerToken.isNullOrBlank()) body.copy(token = headerToken) else body
+        processResponseToken(response, body)
     }
 
     override suspend fun loginWithGoogle(request: SocialLoginRequest): NetworkResult<AuthResponse> = safeApiCall {
@@ -51,8 +79,7 @@ class KtorAuthApiService(
             setBody(request)
         }
         val body = response.body<AuthResponse>()
-        val headerToken = response.headers["set-auth-token"]
-        if (!headerToken.isNullOrBlank()) body.copy(token = headerToken) else body
+        processResponseToken(response, body)
     }
 
     override suspend fun logout(): NetworkResult<Unit> = safeApiCall {

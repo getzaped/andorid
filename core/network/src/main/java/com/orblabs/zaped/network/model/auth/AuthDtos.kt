@@ -17,14 +17,40 @@ data class SignupRequest(
 )
 
 @Serializable
+data class IdTokenUserName(
+    @SerialName("firstName") val firstName: String? = null,
+    @SerialName("lastName") val lastName: String? = null,
+)
+
+@Serializable
+data class IdTokenUser(
+    @SerialName("email") val email: String? = null,
+    @SerialName("name") val name: IdTokenUserName? = null,
+)
+
+@Serializable
 data class IdToken(
-    @SerialName("token") val token: String
+    @SerialName("token") val token: String,
+    @SerialName("accessToken") val accessToken: String? = null,
+    @SerialName("expiresAt") val expiresAt: Long? = null,
+    @SerialName("nonce") val nonce: String? = null,
+    @SerialName("refreshToken") val refreshToken: String? = null,
+    @SerialName("user") val user: IdTokenUser? = null,
 )
 
 @Serializable
 data class SocialLoginRequest(
     @SerialName("provider") val provider: String,
-    @SerialName("idToken") val idToken: IdToken,
+    @SerialName("idToken") val idToken: IdToken? = null,
+    @SerialName("additionalData") val additionalData: Map<String, String>? = null,
+    @SerialName("additionalParams") val additionalParams: Map<String, String>? = null,
+    @SerialName("callbackURL") val callbackURL: String? = null,
+    @SerialName("disableRedirect") val disableRedirect: Boolean? = null,
+    @SerialName("errorCallbackURL") val errorCallbackURL: String? = null,
+    @SerialName("loginHint") val loginHint: String? = null,
+    @SerialName("newUserCallbackURL") val newUserCallbackURL: String? = null,
+    @SerialName("requestSignUp") val requestSignUp: Boolean? = null,
+    @SerialName("scopes") val scopes: List<String>? = null,
 )
 
 @Serializable
@@ -41,8 +67,9 @@ data class UserDto(
 @Serializable
 data class AuthResponse(
     @SerialName("token") val token: String = "",
-    @SerialName("user") val user: UserDto,
+    @SerialName("user") val user: UserDto? = null,
     @SerialName("redirect") val redirect: Boolean? = null,
+    @SerialName("url") val url: String? = null,
 )
 
 @Serializable

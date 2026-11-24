@@ -7,14 +7,19 @@ import com.orblabs.zaped.auth.model.UserProfile
 import com.orblabs.zaped.auth.repository.AuthRepository
 import com.orblabs.zaped.feature.calendar.layout.EventLayoutCalculator
 import com.orblabs.zaped.feature.calendar.model.CalendarEvent
-import com.orblabs.zaped.feature.calendar.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
+import com.orblabs.zaped.feature.calendar.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import com.orblabs.zaped.helpers.DateHeader
 import com.orblabs.zaped.helpers.dateHeader
+import com.orblabs.zaped.network.api.CalendarApiService
+import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.calendar.CalendarEventDto
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** What [CalendarScreen] renders: state for header, settings, date selection, view mode, and events. */
 internal data class CalendarUiState(
@@ -43,6 +49,7 @@ internal data class CalendarUiState(
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     authRepository: AuthRepository,
+    private val calendarApiService: CalendarApiService,
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -60,75 +67,39 @@ class CalendarViewModel @Inject constructor(
     private val _is24HourFormat = MutableStateFlow(false)
     val is24HourFormat: StateFlow<Boolean> = _is24HourFormat.asStateFlow()
 
-
-
-    private val mockEvents = listOf(
-        CalendarEvent(
-            id = "1",
-            title = "Morning Standup",
-            startTime = LocalDate.now().atTime(9, 0),
-            endTime = LocalDate.now().atTime(10, 0),
-            category = EventCategory.WORK,
-            location = "Zoom"
-        ),
-        CalendarEvent(
-            id = "2",
-            title = "Design Review",
-            startTime = LocalDate.now().atTime(10, 0),
-            endTime = LocalDate.now().atTime(11, 30),
-            category = EventCategory.FOCUS,
-            location = "Room 4A"
-        ),
-        CalendarEvent(
-            id = "3",
-            title = "Sync with QA",
-            startTime = LocalDate.now().atTime(10, 30),
-            endTime = LocalDate.now().atTime(11, 30),
-            category = EventCategory.MEETING,
-        ),
-        CalendarEvent(
-            id = "4",
-            title = "Lunch with Team",
-            startTime = LocalDate.now().atTime(13, 0),
-            endTime = LocalDate.now().atTime(14, 0),
-            category = EventCategory.PERSONAL,
-            location = "Cafeteria"
-        ),
-        CalendarEvent(
-            id = "5",
-            title = "Project Planning",
-            startTime = LocalDate.now().plusDays(1).atTime(14, 0),
-            endTime = LocalDate.now().plusDays(1).atTime(16, 0),
-            category = EventCategory.WORK,
-            location = "Room 2B"
-        ),
-        CalendarEvent(
-            id = "6",
-            title = "1:1 with Manager",
-            startTime = LocalDate.now().minusDays(1).atTime(15, 0),
-            endTime = LocalDate.now().minusDays(1).atTime(16, 0),
-            category = EventCategory.HEALTH,
-        ),
-        CalendarEvent(
-            id = "7",
-            title = "Evening Strategy Sync",
-            startTime = LocalDate.now().atTime(18, 30), // 6:30 PM today
-            endTime = LocalDate.now().atTime(19, 30),   // 7:30 PM today
-            category = EventCategory.MEETING,
-            location = "Main Boardroom"
-        ),
-        CalendarEvent(
-            id = "8",
-            title = "Upcoming Team Catchup",
-            startTime = LocalDateTime.now().plusHours(1).withMinute(0), // Always 1 hr in the future
-            endTime = LocalDateTime.now().plusHours(2).withMinute(0),
-            category = EventCategory.WORK,
-            location = "Virtual Studio"
-        )
-    )
-
-    private val _events = MutableStateFlow<List<CalendarEvent>>(mockEvents)
+    private val _events = MutableStateFlow<List<CalendarEvent>>(emptyList())
     val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
+
+    init {
+        loadEvents()
+    }
+
+    fun loadEvents(
+        startDate: LocalDate = _displayedDate.value.minusDays(15),
+        endDate: LocalDate = _displayedDate.value.plusDays(15),
+    ) {
+        viewModelScope.launch {
+            val fromInstant = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
+            val toInstant = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
+            val fromDayStr = startDate.toString()
+            val toDayStr = endDate.toString()
+
+            when (val result = calendarApiService.getEvents(
+                from = fromInstant,
+                to = toInstant,
+                fromDay = fromDayStr,
+                toDay = toDayStr,
+            )) {
+                is NetworkResult.Success -> {
+                    val domainEvents = result.data.map { it.toDomainModel() }
+                    _events.value = domainEvents
+                }
+                is NetworkResult.Error -> {
+                    // Retain current events on error
+                }
+            }
+        }
+    }
 
     internal val uiState: StateFlow<CalendarUiState> = combine(
         authRepository.authState,
@@ -161,7 +132,9 @@ class CalendarViewModel @Inject constructor(
             dates
         }.toSet()
 
-        val positionedMap = allEventDates.associateWith { date ->
+        val datesToPosition = (visibleDates + allEventDates).toSet()
+
+        val positionedMap = datesToPosition.associateWith { date ->
             val dayEvents = eventsList.filter { event ->
                 val start = event.startTime.toLocalDate()
                 val end = event.endTime.toLocalDate()
@@ -260,4 +233,45 @@ private fun UserProfile.initials(): String {
         words.take(2).mapNotNull { it.firstOrNull() }.joinToString("")
     }
     return raw.uppercase()
+}
+
+private fun CalendarEventDto.toDomainModel(): CalendarEvent {
+    val startStr = startsAt
+    val endStr = endsAt
+    val startDateStr = startDate
+    val endDateStr = endDate
+
+    val parsedStartTime = when {
+        !startStr.isNullOrBlank() -> parseDateTime(startStr)
+        !startDateStr.isNullOrBlank() -> LocalDate.parse(startDateStr).atStartOfDay()
+        else -> LocalDateTime.now()
+    }
+
+    val parsedEndTime = when {
+        !endStr.isNullOrBlank() -> parseDateTime(endStr)
+        !endDateStr.isNullOrBlank() -> LocalDate.parse(endDateStr).atStartOfDay()
+        else -> parsedStartTime.plusHours(1)
+    }
+
+    return CalendarEvent(
+        id = id,
+        title = title?.takeIf { it.isNotBlank() } ?: "Untitled Event",
+        startTime = parsedStartTime,
+        endTime = parsedEndTime,
+        description = description ?: "",
+        category = EventCategory.WORK,
+        location = location ?: "",
+    )
+}
+
+private fun parseDateTime(dateTimeString: String): LocalDateTime {
+    return try {
+        Instant.parse(dateTimeString).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    } catch (_: Exception) {
+        try {
+            LocalDateTime.parse(dateTimeString)
+        } catch (_: Exception) {
+            LocalDateTime.now()
+        }
+    }
 }

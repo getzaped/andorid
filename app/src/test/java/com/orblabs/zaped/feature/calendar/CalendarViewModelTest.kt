@@ -5,6 +5,9 @@ import com.orblabs.zaped.auth.model.UserProfile
 import com.orblabs.zaped.auth.repository.AuthRepository
 import com.orblabs.zaped.feature.calendar.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
+import com.orblabs.zaped.network.api.CalendarApiService
+import com.orblabs.zaped.network.model.NetworkResult
+import com.orblabs.zaped.network.model.calendar.CalendarEventDto
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -30,6 +33,7 @@ class CalendarViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private val fakeAuthRepository = FakeAuthRepository()
+    private val fakeCalendarApiService = FakeCalendarApiService()
     private lateinit var viewModel: CalendarViewModel
 
     private val today = LocalDate.of(2026, 3, 30)
@@ -37,7 +41,7 @@ class CalendarViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = CalendarViewModel(fakeAuthRepository)
+        viewModel = CalendarViewModel(fakeAuthRepository, fakeCalendarApiService)
     }
 
     @After
@@ -55,7 +59,7 @@ class CalendarViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(CalendarViewMode.SCHEDULED, state.currentViewMode)
         assertFalse(state.is24HourFormat)
-        assertFalse(state.events.isEmpty())
+        assertTrue(state.events.isEmpty())
     }
 
     @Test
@@ -151,6 +155,32 @@ class CalendarViewModelTest {
         assertEquals("AM", state.initials)
     }
 
+    @Test
+    fun loadEventsFetchesAndPopulatesEventsInUiState() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher()) {
+            viewModel.uiState.collect {}
+        }
+        fakeCalendarApiService.response = NetworkResult.Success(
+            listOf(
+                CalendarEventDto(
+                    id = "evt-123",
+                    title = "Orb labs",
+                    description = "DC meet cheyam",
+                    startsAt = "2026-11-23T06:30:00.000Z",
+                    endsAt = "2026-11-23T07:30:00.000Z"
+                )
+            )
+        )
+
+        viewModel.loadEvents(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 30))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.events.size)
+        assertEquals("Orb labs", state.events.first().title)
+        assertEquals("evt-123", state.events.first().id)
+    }
+
     private class FakeAuthRepository : AuthRepository {
         private val _authState = MutableStateFlow<AuthState>(AuthState.Unauthenticated)
         override val authState: StateFlow<AuthState> = _authState
@@ -163,5 +193,18 @@ class CalendarViewModelTest {
         override suspend fun signup(name: String, email: String, password: String) {}
         override suspend fun loginWithGoogle(idToken: String) {}
         override suspend fun logout() { _authState.value = AuthState.Unauthenticated }
+    }
+
+    private class FakeCalendarApiService : CalendarApiService {
+        var response: NetworkResult<List<CalendarEventDto>> = NetworkResult.Success(emptyList())
+
+        override suspend fun getEvents(
+            from: String,
+            to: String,
+            fromDay: String,
+            toDay: String,
+        ): NetworkResult<List<CalendarEventDto>> {
+            return response
+        }
     }
 }

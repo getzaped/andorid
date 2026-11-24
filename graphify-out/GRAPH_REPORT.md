@@ -1,29 +1,29 @@
-# Graph Report - android  (2026-11-23)
+# Graph Report - android  (2026-11-24)
 
 ## Corpus Check
-- 98 files · ~27,123 words
+- 104 files · ~28,513 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 43 file(s) not represented in the graph (top: .xml 14, .keep 8, (none) 7)
-- WARNING: 43 of 141 files seen (30%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 43 of 147 files seen (29%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 938 nodes · 2250 edges · 78 communities (22 shown, 56 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
+- 998 nodes · 2465 edges · 94 communities (28 shown, 66 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 6 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `750cf9bb`
+- Built from commit: `ed26117d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- TasksScreen.kt
-- TimeGrid.kt
-- TasksScreen.kt
-- StorageModule.kt
+- WelcomeScreen.kt
+- Elevation.kt
+- ZapedBottomBar.kt
+- AppPreferencesImplTest.kt
 - FakeSharedPreferences
 - App Instrumented Tests
-- AppPreferencesImplTest.kt
+- CalendarViewModelTest
 - Material 3 Theme
 - CalendarViewModel.kt
 - Navigation Keys
@@ -31,82 +31,83 @@
 - Application Class
 - App Unit Tests
 - Core Unit Tests
-- KtorClientFactory.kt
-- CalendarViewModelTest.kt
-- AuthRepositoryTest
-- NetworkModule.kt
-- ZapedTheme
-- NetworkError
-- Composable
-- FakeSecureStorage
-- MainNavKey.kt
-- Dp
+- SecureStorage
+- padding
+- TimeGrid.kt
 - ZapedEventBlock.kt
+- SettingsScreen
+- StorageModule.kt
+- AuthRepositoryImpl.kt
+- ZapedDatabase
+- MainNavKey.kt
+- localzapedcolors
+- AuthApiService.kt
 - storage/ExampleUnitTest.kt
 - AuthRepositoryTest.kt
-- Elevation.kt
-- ZapedFeedback.kt
-- AgendaView.kt
-- ContinuousTimeGrid.kt
-- network/ExampleUnitTest.kt
-- AskAiModal
-- AuthResponse
-- DummySecureStorage
-- ZapedCategoryColor
-- AuthState
-- launch
-- inject
-- SecureStorage
-- NetworkResult
-- SignUpViewModel.kt
-- FakeAuthRepository
-- AuthRepository
-- FakeSecureStorage
-- WelcomeViewModel.kt
-- ApiEndpoints.kt
 - ZapedEventState
+- NetworkError
+- ContinuousTimeGrid.kt
+- ZapedTaskRow.kt
+- network/ExampleUnitTest.kt
+- ZapedCategoryColor
+- NetworkModule.kt
+- AuthState
+- ZapedAiChat.kt
+- AgendaView.kt
+- AuthModule.kt
+- CalendarEvent
+- MonthCalendarView.kt
+- AskAiModal.kt
+- .calculateLayout
+- NetworkResult
+- ApiEndpoints.kt
+- AppModule.kt
+- AppPreferencesImpl
+- FakeZapedDatabase
+- TodoDto
+- ZapedCurrentTimeIndicator.kt
 - AuthRepositoryImpl
+- ZapedContextMenu.kt
+- FakeAuthRepository
+- ZapedControls.kt
+- AppPreferences
 
 ## God Nodes (most connected - your core abstractions)
-1. `AuthState` - 25 edges
-2. `NetworkResult` - 24 edges
+1. `NetworkResult` - 41 edges
+2. `AuthState` - 25 edges
 3. `SecureStorage` - 22 edges
 4. `AuthRepository` - 22 edges
-5. `CalendarViewMode` - 21 edges
-6. `AuthRepositoryImpl` - 20 edges
-7. `CalendarViewModel` - 19 edges
-8. `CalendarEvent` - 17 edges
-9. `FakeSharedPreferences` - 16 edges
-10. `AuthResponse` - 15 edges
+5. `CalendarViewModel` - 21 edges
+6. `CalendarViewMode` - 21 edges
+7. `AuthRepositoryImpl` - 20 edges
+8. `TodoDto` - 18 edges
+9. `CalendarEvent` - 18 edges
+10. `FakeSharedPreferences` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `FakeAuthRepository` --references--> `AuthState`  [EXTRACTED]
   app/src/test/java/com/orblabs/zaped/feature/calendar/CalendarViewModelTest.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
 - `FakeAuthRepository` --implements--> `AuthRepository`  [EXTRACTED]
   app/src/test/java/com/orblabs/zaped/feature/calendar/CalendarViewModelTest.kt → core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepository.kt
-- `SignInViewModel` --references--> `AuthState`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/auth/SignInViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
-- `SignInViewModel` --references--> `AuthRepository`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/auth/SignInViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepository.kt
-- `SignUpViewModel` --references--> `AuthState`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/auth/SignUpViewModel.kt → core/auth/src/main/java/com/orblabs/zaped/auth/model/AuthState.kt
+- `FakeCalendarApiService` --references--> `NetworkResult`  [EXTRACTED]
+  app/src/test/java/com/orblabs/zaped/feature/calendar/CalendarViewModelTest.kt → core/network/src/main/java/com/orblabs/zaped/network/model/NetworkResult.kt
+- `FakeTodoApiService` --references--> `NetworkResult`  [EXTRACTED]
+  app/src/test/java/com/orblabs/zaped/feature/tasks/TasksViewModelTest.kt → core/network/src/main/java/com/orblabs/zaped/network/model/NetworkResult.kt
+- `CalendarViewModel` --references--> `CalendarApiService`  [EXTRACTED]
+  app/src/main/java/com/orblabs/zaped/feature/calendar/CalendarViewModel.kt → core/network/src/main/java/com/orblabs/zaped/network/api/CalendarApiService.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (78 total, 56 thin omitted)
+## Communities (94 total, 66 thin omitted)
 
-### Community 1 - "TimeGrid.kt"
-Cohesion: 0.15
-Nodes (4): TimeAxis(), TimeGrid(), drawZapedCurrentTimeIndicator(), ZapedCurrentTimeIndicator()
-
-### Community 2 - "TasksScreen.kt"
-Cohesion: 0.08
-Nodes (18): AddTaskBottomSheet(), placeholderIcon(), TaskGroup, TaskItem, TaskMetadataRow(), TasksScreen(), TasksScreenPreview(), MainScreen() (+10 more)
-
-### Community 3 - "StorageModule.kt"
+### Community 0 - "WelcomeScreen.kt"
 Cohesion: 0.05
-Nodes (7): AuthModule, FakeZapedDatabase, TaskDao, TaskDao, TaskEntity, ZapedDatabase, StorageModule
+Nodes (18): GoogleSignInHelper, SignInScreen(), SignUpScreen(), WelcomeScreen(), WelcomeScreenPreview(), AddTaskBottomSheet(), placeholderIcon(), TaskGroup (+10 more)
+
+### Community 2 - "ZapedBottomBar.kt"
+Cohesion: 0.13
+Nodes (8): AskAiCta(), placeholderIcon(), ZapedBottomBar(), ZapedBottomBarDarkPreview(), ZapedSection, ASK_AI, CALENDAR, TASKS
 
 ### Community 4 - "FakeSharedPreferences"
 Cohesion: 0.08
@@ -121,88 +122,116 @@ Cohesion: 0.50
 Nodes (3): Codebase Navigation & Search Rules, graphify, Zaped (Android)
 
 ### Community 8 - "CalendarViewModel.kt"
-Cohesion: 0.08
-Nodes (19): CalendarUiState, CalendarViewModel, initials(), EventLayoutCalculator, CalendarEvent, CalendarViewMode, DAY_1, DAYS_3 (+11 more)
+Cohesion: 0.11
+Nodes (7): CalendarViewModel, initials(), parseDateTime(), toDomainModel(), TasksViewModel, DateHeader, dateHeader()
 
 ### Community 9 - "Navigation Keys"
 Cohesion: 0.46
 Nodes (5): ZapedNavKey, Main, SignIn, SignUp, Welcome
 
 ### Community 10 - "CalendarScreen.kt"
-Cohesion: 0.08
-Nodes (11): CalendarContent(), CalendarScreen(), ProfileChip(), AgendaDateHeader(), AgendaEmptyDayState(), AgendaView(), HistoricalEmptyDayIndicator(), NowIndicator() (+3 more)
+Cohesion: 0.06
+Nodes (20): CalendarContent(), CalendarScreen(), ProfileChip(), DateNavigationStrip(), DateStripItem, Day1ItemCell(), Day1NavigationStripPreview(), Day3ItemCell() (+12 more)
 
-### Community 23 - "NetworkModule.kt"
-Cohesion: 0.17
-Nodes (3): AppModule, NetworkConfig, NetworkModule
+### Community 19 - "SecureStorage"
+Cohesion: 0.05
+Nodes (6): KtorClientFactory, AuthApiServiceTest, DummySecureStorage, FakeSecureStorage, KtorAuthPluginTest, SecureStorage
 
-### Community 24 - "ZapedTheme"
-Cohesion: 0.15
-Nodes (9): DateNavigationStrip(), DateStripItem, Day1ItemCell(), Day1NavigationStripPreview(), Day3ItemCell(), Day3NavigationStripPreview(), generateDateItems(), DateNavigationStripTest (+1 more)
+### Community 23 - "ZapedEventBlock.kt"
+Cohesion: 0.13
+Nodes (5): ZapedEventPopover(), ZapedEmptyState(), ZapedToast(), ZapedQuickAddContainer(), ZapedUpNextCard()
 
-### Community 25 - "NetworkError"
+### Community 24 - "SettingsScreen"
+Cohesion: 0.38
+Nodes (3): PlaceholderCta(), SettingsScreen(), SettingsScreenPreview()
+
+### Community 26 - "AuthRepositoryImpl.kt"
+Cohesion: 0.26
+Nodes (9): IdToken, IdTokenUser, IdTokenUserName, LoginRequest, SessionResponse, SignupRequest, SocialLoginRequest, UserDto (+1 more)
+
+### Community 27 - "ZapedDatabase"
+Cohesion: 0.19
+Nodes (3): TaskDao, TaskEntity, ZapedDatabase
+
+### Community 31 - "AuthApiService.kt"
+Cohesion: 0.21
+Nodes (4): FakeCalendarApiService, CalendarApiService, KtorCalendarApiService, CalendarEventDto
+
+### Community 35 - "AuthRepositoryTest.kt"
+Cohesion: 0.12
+Nodes (4): AuthRepositoryTest, FakeAppPreferences, FakeAuthApiService, FakeSecureStorage
+
+### Community 36 - "ZapedEventState"
+Cohesion: 0.22
+Nodes (7): ZapedEventBlock(), ZapedEventState, DEFAULT, DRAFT, PAST, SELECTED, TENTATIVE
+
+### Community 37 - "NetworkError"
 Cohesion: 0.12
 Nodes (7): NetworkError, HttpError, NetworkUnavailable, SerializationError, Unauthorized, UnknownError, Error
 
-### Community 26 - "Composable"
-Cohesion: 0.53
-Nodes (4): ZapedContextMenu(), ZapedMenuDivider(), ZapedMenuGroup(), ZapedMenuItem()
+### Community 41 - "ZapedCategoryColor"
+Cohesion: 0.54
+Nodes (3): ZapedCategoryColor, ZapedCategoryColors, ZapedColors
 
-### Community 29 - "Dp"
+### Community 44 - "AuthState"
 Cohesion: 0.06
-Nodes (17): GoogleSignInHelper, SignInScreen(), SignUpScreen(), WelcomeScreen(), WelcomeScreenPreview(), PlaceholderCta(), SettingsScreen(), SettingsScreenPreview() (+9 more)
+Nodes (13): SignInViewModel, SignUpViewModel, WelcomeViewModel, SettingsViewModel, RootViewModel, startDestination(), ZapedApp(), ZapedNavHost() (+5 more)
 
-### Community 30 - "ZapedEventBlock.kt"
-Cohesion: 0.12
-Nodes (3): ZapedEventBlock(), ZapedQuickAddContainer(), ZapedUpNextCard()
+### Community 49 - "ZapedAiChat.kt"
+Cohesion: 0.39
+Nodes (3): ZapedAiChatBubbleBot(), ZapedAiChatBubbleMe(), ZapedAiSuggestionCard()
 
-### Community 41 - "AskAiModal"
-Cohesion: 0.16
-Nodes (12): AiComposer(), AiOption(), AiStep(), AskAiModal(), CheckCircleIcon(), MicIcon(), ZapedAiChatBubbleBot(), ZapedAiChatBubbleMe() (+4 more)
+### Community 56 - "AgendaView.kt"
+Cohesion: 0.38
+Nodes (5): AgendaDateHeader(), AgendaEmptyDayState(), AgendaView(), HistoricalEmptyDayIndicator(), NowIndicator()
 
-### Community 48 - "AuthResponse"
-Cohesion: 0.45
-Nodes (6): AuthResponse, IdToken, SessionResponse, SignupRequest, SocialLoginRequest, UserDto
+### Community 58 - "CalendarEvent"
+Cohesion: 0.21
+Nodes (10): CalendarUiState, EventLayoutCalculator, CalendarEvent, EventCategory, FOCUS, HEALTH, MEETING, PERSONAL (+2 more)
 
-### Community 52 - "ZapedCategoryColor"
-Cohesion: 0.33
-Nodes (4): ZapedEventPopover(), ZapedCategoryColor, ZapedCategoryColors, ZapedColors
-
-### Community 57 - "AuthState"
-Cohesion: 0.29
-Nodes (5): RootViewModel, AuthState, Error, Loading, Unauthenticated
+### Community 60 - "AskAiModal.kt"
+Cohesion: 0.41
+Nodes (6): AiComposer(), AiOption(), AiStep(), AskAiModal(), CheckCircleIcon(), MicIcon()
 
 ### Community 64 - "NetworkResult"
-Cohesion: 0.18
-Nodes (5): AuthApiService, KtorAuthApiService, NetworkResult, Success, safeApiCall()
+Cohesion: 0.20
+Nodes (7): AuthApiService, KtorAuthApiService, KtorTodoApiService, AuthResponse, NetworkResult, Success, safeApiCall()
 
-### Community 74 - "ZapedEventState"
-Cohesion: 0.33
-Nodes (6): ZapedEventState, DEFAULT, DRAFT, PAST, SELECTED, TENTATIVE
+### Community 79 - "TodoDto"
+Cohesion: 0.31
+Nodes (4): FakeTodoApiService, TodoApiService, CreateTodoRequest, TodoDto
 
 ### Community 82 - "AuthRepositoryImpl"
-Cohesion: 0.17
-Nodes (4): Authenticated, UserProfile, AuthRepositoryImpl, LoginRequest
+Cohesion: 0.33
+Nodes (3): Authenticated, UserProfile, AuthRepositoryImpl
+
+### Community 85 - "ZapedContextMenu.kt"
+Cohesion: 0.54
+Nodes (4): ZapedContextMenu(), ZapedMenuDivider(), ZapedMenuGroup(), ZapedMenuItem()
+
+### Community 87 - "ZapedControls.kt"
+Cohesion: 0.54
+Nodes (3): ZapedBadge(), ZapedSegmentedControl(), ZapedStatusDot()
 
 ## Knowledge Gaps
-- **25 isolated node(s):** `HttpError`, `NetworkUnavailable`, `SerializationError`, `Unauthorized`, `UnknownError` (+20 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 237 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **56 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **25 isolated node(s):** `Error`, `Loading`, `Unauthenticated`, `HttpError`, `NetworkUnavailable` (+20 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 244 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **66 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `SecureStorage` connect `SecureStorage` to `AuthRepositoryTest.kt`, `StorageModule.kt`, `FakeSharedPreferences`, `FakeSecureStorage`, `AuthRepositoryImpl`, `KtorClientFactory.kt`, `DummySecureStorage`, `AuthApiServiceTest.kt`, `FakeSecureStorage`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
-- **What connects `HttpError`, `NetworkUnavailable`, `SerializationError` to the rest of the system?**
+- **Why does `SecureStorage` connect `SecureStorage` to `AuthRepositoryTest.kt`, `FakeSharedPreferences`, `AuthRepositoryImpl`, `StorageModule.kt`, `AuthRepositoryImpl.kt`, `AuthModule.kt`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **What connects `Error`, `Loading`, `Unauthenticated` to the rest of the system?**
   _25 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `TasksScreen.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.08571428571428572 - nodes in this community are weakly interconnected._
-- **Why does `AuthState` connect `AuthState` to `SignUpViewModel.kt`, `FakeAuthRepository`, `AuthRepositoryTest.kt`, `AuthRepository`, `CalendarViewModel.kt`, `WelcomeViewModel.kt`, `AuthRepositoryImpl`, `CalendarViewModelTest.kt`, `launch`, `Dp`?**
-  _High betweenness centrality (0.092) - this node is a cross-community bridge._
-- **Should `TimeGrid.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.1471861471861472 - nodes in this community are weakly interconnected._
-- **Why does `CalendarViewMode` connect `CalendarViewModel.kt` to `TasksScreen.kt`, `AgendaView.kt`, `ContinuousTimeGrid.kt`, `CalendarScreen.kt`, `CalendarViewModelTest.kt`, `ZapedTheme`?**
-  _High betweenness centrality (0.057) - this node is a cross-community bridge._
-- **Should `TasksScreen.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.08377896613190731 - nodes in this community are weakly interconnected._
+- **Should `WelcomeScreen.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.05031645569620253 - nodes in this community are weakly interconnected._
+- **Why does `NetworkResult` connect `NetworkResult` to `AuthRepositoryTest.kt`, `NetworkError`, `CalendarViewModel.kt`, `TodoDto`, `SecureStorage`, `AuthRepositoryImpl.kt`, `CalendarViewModelTest.kt`, `AuthApiService.kt`?**
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+- **Should `ZapedBottomBar.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.13043478260869565 - nodes in this community are weakly interconnected._
+- **Why does `AuthState` connect `AuthState` to `AuthRepositoryTest.kt`, `CalendarViewModel.kt`, `AuthRepositoryImpl`, `FakeAuthRepository`, `AuthRepositoryImpl.kt`, `CalendarViewModelTest.kt`?**
+  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+- **Should `AppPreferencesImplTest.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.12648221343873517 - nodes in this community are weakly interconnected._
