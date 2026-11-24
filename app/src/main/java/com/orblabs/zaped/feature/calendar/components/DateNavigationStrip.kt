@@ -193,7 +193,7 @@ private fun Day1ItemCell(
     val isPast = dateItem.date.isBefore(today)
 
     val dayTextColor = when {
-        isSelected -> zapedColors.textWhite0
+        isSelected -> zapedColors.textOnAccent
         isPast -> zapedColors.textDisabled300
         else -> zapedColors.textStrong950
     }
@@ -270,7 +270,7 @@ private fun Day3ItemCell(
     val zapedColors = LocalZapedColors.current
 
     val weekdayTextColor = if (isSelected) zapedColors.primaryBase else zapedColors.textSub600
-    val dayTextColor = if (isSelected) zapedColors.textWhite0 else zapedColors.textStrong950
+    val dayTextColor = if (isSelected) zapedColors.textOnAccent else zapedColors.textStrong950
     val isToday = dateItem.date == today
 
     val threeLetterWeekday = dateItem.date.dayOfWeek

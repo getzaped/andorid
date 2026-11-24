@@ -57,11 +57,11 @@ data class SocialLoginRequest(
 data class UserDto(
     @SerialName("id") val id: String,
     @SerialName("email") val email: String,
-    @SerialName("name") val name: String? = null,
-    @SerialName("emailVerified") val emailVerified: Boolean? = null,
+    @SerialName("name") val name: String,
+    @SerialName("emailVerified") val emailVerified: Boolean,
     @SerialName("image") val image: String? = null,
-    @SerialName("createdAt") val createdAt: String? = null,
-    @SerialName("updatedAt") val updatedAt: String? = null,
+    @SerialName("createdAt") val createdAt: String,
+    @SerialName("updatedAt") val updatedAt: String,
 )
 
 @Serializable

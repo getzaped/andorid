@@ -20,6 +20,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @Provides
     @Singleton
     fun provideJson(): Json {
@@ -27,7 +28,8 @@ object NetworkModule {
             ignoreUnknownKeys = true
             isLenient = true
             prettyPrint = true
-            encodeDefaults = true
+            encodeDefaults = false
+            explicitNulls = false
         }
     }
 

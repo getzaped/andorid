@@ -55,8 +55,14 @@ class KtorClientFactory @Inject constructor(
                     }
 
                     refreshTokens {
-                        secureStorage.clearTokens()
-                        null
+                        val currentToken = secureStorage.getAuthToken()
+                        val sentToken = oldTokens?.accessToken
+                        if (!currentToken.isNullOrBlank() && currentToken != sentToken) {
+                            BearerTokens(currentToken, "")
+                        } else {
+                            secureStorage.clearTokens()
+                            null
+                        }
                     }
                 }
             }

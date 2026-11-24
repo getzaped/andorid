@@ -9,8 +9,10 @@ import com.orblabs.zaped.network.model.tasks.TodoDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -110,65 +112,101 @@ class TasksViewModel @Inject constructor(
 
     private fun groupTodos(todos: List<TodoDto>): List<TaskGroup> {
         val today = LocalDate.now()
-        val overdueTasks = mutableListOf<TaskItem>()
-        val todayTasks = mutableListOf<TaskItem>()
-        val tomorrowTasks = mutableListOf<TaskItem>()
-        val unassignedTasks = mutableListOf<TaskItem>()
+        val entries = todos.map { todo -> todo.toTaskEntry(today) }
 
-        for (todo in todos) {
-            val dueStr = todo.dueOn
-            val schedStr = todo.scheduledAt
-
-            val targetDate: LocalDate? = when {
-                !dueStr.isNullOrBlank() -> runCatching { LocalDate.parse(dueStr) }.getOrNull()
-                !schedStr.isNullOrBlank() -> runCatching {
-                    Instant.parse(schedStr).atZone(ZoneId.systemDefault()).toLocalDate()
-                }.getOrNull()
-                else -> null
-            }
-
-            val isOverdue = targetDate != null && targetDate.isBefore(today) && !todo.completed
-            val timeText = when {
-                !schedStr.isNullOrBlank() -> {
-                    runCatching {
-                        val time = Instant.parse(schedStr).atZone(ZoneId.systemDefault()).toLocalTime()
-                        time.format(DateTimeFormatter.ofPattern("HH:mm"))
-                    }.getOrDefault("scheduled")
-                }
-                !dueStr.isNullOrBlank() -> {
-                    when {
-                        isOverdue -> "Overdue"
-                        targetDate == today -> "Today"
-                        targetDate == today.plusDays(1) -> "Tomorrow"
-                        else -> dueStr
-                    }
-                }
-                else -> "unscheduled"
-            }
-
-            val taskItem = TaskItem(
-                id = todo.id,
-                title = todo.text,
-                isCompleted = todo.completed,
-                timeText = timeText,
-                priorityText = "P${todo.priority ?: 1}",
-                overdue = isOverdue,
-                isUnscheduled = todo.scheduledAt.isNullOrBlank(),
-            )
-
-            when {
-                isOverdue -> overdueTasks.add(taskItem)
-                targetDate == today -> todayTasks.add(taskItem)
-                targetDate == today.plusDays(1) -> tomorrowTasks.add(taskItem)
-                else -> unassignedTasks.add(taskItem)
-            }
-        }
+        val overdueTasks = entries
+            .filter { it.targetDate != null && it.targetDate.isBefore(today) }
+            .sortedForDisplay()
+        val todayTasks = entries
+            .filter { it.targetDate == today }
+            .sortedForDisplay()
+        val tomorrowTasks = entries
+            .filter { it.targetDate == today.plusDays(1) }
+            .sortedForDisplay()
+        val laterTasks = entries
+            .filter { it.targetDate == null || it.targetDate.isAfter(today.plusDays(1)) }
+            .sortedForDisplay()
 
         return listOf(
-            TaskGroup(title = "Overdue", isOverdue = true, tasks = overdueTasks),
-            TaskGroup(title = "Today", isOverdue = false, tasks = todayTasks),
-            TaskGroup(title = "Tomorrow", isOverdue = false, tasks = tomorrowTasks),
-            TaskGroup(title = "Unassigned", isOverdue = false, tasks = unassignedTasks),
+            TaskGroup(
+                kind = TaskGroupKind.OVERDUE,
+                title = "Overdue",
+                isOverdue = true,
+                tasks = overdueTasks,
+            ),
+            TaskGroup(
+                kind = TaskGroupKind.TODAY,
+                title = "Today",
+                isOverdue = false,
+                tasks = todayTasks,
+            ),
+            TaskGroup(
+                kind = TaskGroupKind.TOMORROW,
+                title = "Tomorrow",
+                isOverdue = false,
+                tasks = tomorrowTasks,
+            ),
+            TaskGroup(
+                kind = TaskGroupKind.LATER,
+                title = "Later",
+                isOverdue = false,
+                tasks = laterTasks,
+            ),
         )
+    }
+
+    private fun TodoDto.toTaskEntry(today: LocalDate): TaskEntry {
+        val dueDate = dueOn
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val scheduledDateTime = scheduledAt
+            ?.takeIf { it.isNotBlank() }
+            ?.let {
+                runCatching {
+                    Instant.parse(it).atZone(ZoneId.systemDefault())
+                }.getOrNull()
+            }
+        val targetDate = dueDate ?: scheduledDateTime?.toLocalDate()
+        val scheduledTime = scheduledDateTime?.toLocalTime()
+
+        return TaskEntry(
+            targetDate = targetDate,
+            scheduledTime = scheduledTime,
+            item = TaskItem(
+                id = id,
+                title = text,
+                isCompleted = completed,
+                dateText = formatTaskDate(targetDate, today),
+                timeText = scheduledTime?.format(TaskTimeFormatter),
+                priority = (priority ?: 1L).toInt().coerceIn(1, 3),
+                isOverdue = targetDate != null && targetDate.isBefore(today),
+            ),
+        )
+    }
+
+    private fun formatTaskDate(date: LocalDate?, today: LocalDate): String = when {
+        date == null -> "No date"
+        date == today.minusDays(1) -> "Yesterday"
+        date == today -> "Today"
+        date == today.plusDays(1) -> "Tomorrow"
+        else -> date.format(TaskDateFormatter)
+    }
+
+    private fun List<TaskEntry>.sortedForDisplay(): List<TaskItem> {
+        return sortedWith(
+            compareBy<TaskEntry> { it.targetDate ?: LocalDate.MAX }
+                .thenBy { it.scheduledTime ?: LocalTime.MAX },
+        ).map { it.item }
+    }
+
+    private data class TaskEntry(
+        val targetDate: LocalDate?,
+        val scheduledTime: LocalTime?,
+        val item: TaskItem,
+    )
+
+    private companion object {
+        val TaskDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        val TaskTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
     }
 }

@@ -37,11 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import com.orblabs.zaped.feature.calendar.model.CalendarEvent
-import com.orblabs.zaped.feature.calendar.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
+import com.orblabs.zaped.feature.calendar.model.eventCategoryColor
 import com.orblabs.zaped.components.ZapedEventBlock
 import com.orblabs.zaped.components.drawZapedCurrentTimeIndicator
-import com.orblabs.zaped.theme.ZapedCategoryColor
 
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -165,13 +164,7 @@ fun TimeGrid(
                     val eventWidth = columnWidth / positionedEvent.totalColumns.toFloat()
                     val startOffset = (columnWidth * dayIndex.toFloat()) + (eventWidth * positionedEvent.columnIndex.toFloat())
                     
-                    val categoryColor = when (event.category) {
-                        EventCategory.WORK -> zapedColors.categories.work
-                        EventCategory.FOCUS -> zapedColors.categories.focus
-                        EventCategory.MEETING -> zapedColors.categories.meeting
-                        EventCategory.HEALTH -> zapedColors.categories.health
-                        EventCategory.PERSONAL -> zapedColors.categories.personal
-                    }
+                    val categoryColor = event.eventCategoryColor()
 
                     val timeFormatter = if (is24HourFormat) {
                         DateTimeFormatter.ofPattern("HH:mm")

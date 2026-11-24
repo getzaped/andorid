@@ -15,8 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
+import com.orblabs.zaped.theme.Red500
 
-val ZapedCurrentTimeColor = Color(0xFFEA4335) // Google Calendar Red
+val ZapedCurrentTimeColor = Red500 // --red-500 from align.css
 
 /**
  * Standard Zaped current time indicator line with circle dot.

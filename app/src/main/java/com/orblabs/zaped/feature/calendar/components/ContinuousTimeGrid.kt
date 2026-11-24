@@ -61,10 +61,9 @@ import com.orblabs.zaped.components.ZapedEventBlock
 import com.orblabs.zaped.components.drawZapedCurrentTimeIndicator
 import com.orblabs.zaped.feature.calendar.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
-import com.orblabs.zaped.feature.calendar.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
+import com.orblabs.zaped.feature.calendar.model.eventCategoryColor
 import com.orblabs.zaped.theme.LocalZapedColors
-import com.orblabs.zaped.theme.ZapedCategoryColor
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -253,7 +252,7 @@ fun ContinuousTimeGrid(
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (isSelected) zapedColors.textWhite0 else zapedColors.textStrong950,
+                                color = if (isSelected) zapedColors.textOnAccent else zapedColors.textStrong950,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -308,13 +307,7 @@ fun ContinuousTimeGrid(
                                 val eventWidth = dayWidthDp / positionedEvent.totalColumns.toFloat()
                                 val startOffset = eventWidth * positionedEvent.columnIndex.toFloat()
 
-                                val categoryColor = when (event.category) {
-                                    EventCategory.WORK -> zapedColors.categories.work
-                                    EventCategory.FOCUS -> zapedColors.categories.focus
-                                    EventCategory.MEETING -> zapedColors.categories.meeting
-                                    EventCategory.HEALTH -> zapedColors.categories.health
-                                    EventCategory.PERSONAL -> zapedColors.categories.personal
-                                }
+                                val categoryColor = event.eventCategoryColor()
 
                                 val timeFormatter = if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofPattern("hh:mm a")
                                 val timeRange = "${event.startTime.format(timeFormatter)} - ${event.endTime.format(timeFormatter)}"

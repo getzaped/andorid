@@ -1,8 +1,8 @@
 {
   "app/build.gradle.kts": {
-    "mtime": 1795506538.382,
-    "seen": 1795506588.688886,
-    "ast_hash": "3e34026629d53551982414920232ae44",
+    "mtime": 1795512527.487,
+    "seen": 1795516115.3094342,
+    "ast_hash": "007b0e5a4be47c7ba4ab2a8c015e35b5",
     "semantic_hash": ""
   },
   "app/src/androidTest/java/com/orblabs/zaped/ExampleInstrumentedTest.kt": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeScreen.kt": {
-    "mtime": 1795423408.361,
-    "seen": 1795423471.337333,
-    "ast_hash": "452fdff4be42ae85f0c37575d613fbb5",
+    "mtime": 1795512500.1490934,
+    "seen": 1795516115.309483,
+    "ast_hash": "00a7ad1650aa74d4f7f21d5b4cff3137",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/onboarding/WelcomeViewModel.kt": {
@@ -90,10 +90,10 @@
     "semantic_hash": "876258f7d6c7a0289928497a2601eef2"
   },
   "core/auth/src/main/java/com/orblabs/zaped/auth/model/UserProfile.kt": {
-    "mtime": 1794890593.1233022,
-    "seen": 1794892164.906643,
-    "ast_hash": "7ab1c64a7e78da98e152f2b85ae6aed1",
-    "semantic_hash": "7ab1c64a7e78da98e152f2b85ae6aed1"
+    "mtime": 1795513129.712,
+    "seen": 1795516115.3095129,
+    "ast_hash": "500fb9c4dc65779404bac0a09386ee05",
+    "semantic_hash": ""
   },
   "core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepository.kt": {
     "mtime": 1795417586.65,
@@ -102,15 +102,15 @@
     "semantic_hash": ""
   },
   "core/auth/src/main/java/com/orblabs/zaped/auth/repository/AuthRepositoryImpl.kt": {
-    "mtime": 1795509409.853,
-    "seen": 1795509459.53915,
-    "ast_hash": "b126f6b888aaa7e0e2af3dcc1ed1e8da",
+    "mtime": 1795513136.354,
+    "seen": 1795516115.309515,
+    "ast_hash": "3bfbe75725f2f54521b8ef5e3ecbea88",
     "semantic_hash": ""
   },
   "core/auth/src/test/java/com/orblabs/zaped/auth/AuthRepositoryTest.kt": {
-    "mtime": 1795427853.542,
-    "seen": 1795428059.3225799,
-    "ast_hash": "81370078302f2e3665b894485a4ca26d",
+    "mtime": 1795513172.078,
+    "seen": 1795516115.309516,
+    "ast_hash": "fa3357e920e12a1aa608624494d016b5",
     "semantic_hash": ""
   },
   "core/theme/build.gradle.kts": {
@@ -132,9 +132,9 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/theme/Theme.kt": {
-    "mtime": 1794913469.186,
-    "seen": 1794913630.5864892,
-    "ast_hash": "2392222a54685972e95a51d99c9e34b9",
+    "mtime": 1795515885.1639886,
+    "seen": 1795516115.3095849,
+    "ast_hash": "f3d01213bf143870d47a30a167537845",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/theme/Type.kt": {
@@ -168,15 +168,15 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedBottomBar.kt": {
-    "mtime": 1794914337.366,
-    "seen": 1794914376.387882,
-    "ast_hash": "55a2cd35379bb3d9817e202cc88056d3",
+    "mtime": 1795516096.8061824,
+    "seen": 1795516115.309563,
+    "ast_hash": "29e745781d985b0f6e2452bef9adc625",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiModal.kt": {
-    "mtime": 1795160668.9633842,
-    "seen": 1795160671.3233469,
-    "ast_hash": "d4772a89a09769664c4db2397cf370a5",
+    "mtime": 1795515978.0203865,
+    "seen": 1795516115.30946,
+    "ast_hash": "01ca02b43ac513b1734b99b7fccc4027",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/tasks/TasksScreen.kt": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/theme/SemanticColors.kt": {
-    "mtime": 1794912908.6326027,
-    "seen": 1794912922.555486,
-    "ast_hash": "00f4bb8f06a591c20754bf1de4200003",
+    "mtime": 1795515885.1700127,
+    "seen": 1795516115.309579,
+    "ast_hash": "f4a4b2b5a4f12fba554d30c60e26e2e0",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/theme/Shape.kt": {
@@ -216,9 +216,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/CalendarScreen.kt": {
-    "mtime": 1795160668.963803,
-    "seen": 1795160671.32335,
-    "ast_hash": "23c383b212cb034561178d28d200aebd",
+    "mtime": 1795521412.8316584,
+    "seen": 1795521647.6694431,
+    "ast_hash": "fe723c12001b5de20b7f1b8f21833482",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/settings/SettingsScreen.kt": {
@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/CalendarViewModel.kt": {
-    "mtime": 1795430224.209,
-    "seen": 1795430360.772614,
-    "ast_hash": "24ecfb83c83a39d8bc127e5b4d4fc07f",
+    "mtime": 1795518433.9696627,
+    "seen": 1795518731.231804,
+    "ast_hash": "b5e7141d9c694cb536d8dc7683ccab1e",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/layout/EventLayoutCalculator.kt": {
@@ -252,15 +252,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/model/CalendarEvent.kt": {
-    "mtime": 1795085247.114976,
-    "seen": 1795085371.8446772,
-    "ast_hash": "d864aa81355f17995c171dc978cc1fd3",
+    "mtime": 1795517163.562231,
+    "seen": 1795517370.335194,
+    "ast_hash": "d70e83fd3bbae63e2bd9e16ede8a0249",
     "semantic_hash": ""
   },
   "app/src/test/java/com/orblabs/zaped/feature/calendar/CalendarViewModelTest.kt": {
-    "mtime": 1795430240.635,
-    "seen": 1795430360.772635,
-    "ast_hash": "9af9d6b58c29e801c530ad54931997ae",
+    "mtime": 1795518433.9696913,
+    "seen": 1795518731.231828,
+    "ast_hash": "b62a852c8d03ef4c5b1ce9890a3e1223",
     "semantic_hash": ""
   },
   "app/src/test/java/com/orblabs/zaped/feature/calendar/EventLayoutCalculatorTest.kt": {
@@ -270,15 +270,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/DateNavigationStrip.kt": {
-    "mtime": 1795085247.112897,
-    "seen": 1795085371.844672,
-    "ast_hash": "82296c2ff270c5b40fe41473e100ed91",
+    "mtime": 1795515960.5713625,
+    "seen": 1795516115.3094752,
+    "ast_hash": "7513ca97e01e013e443cc6b46e72ad69",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/ViewModeSelector.kt": {
-    "mtime": 1795085247.1139104,
-    "seen": 1795085371.844675,
-    "ast_hash": "23850545aeb6cb39d301aaf7dc901998",
+    "mtime": 1795515960.5685432,
+    "seen": 1795516115.30948,
+    "ast_hash": "e57042e6496a1559e46df5072c0e69fa",
     "semantic_hash": ""
   },
   "app/src/test/java/com/orblabs/zaped/feature/calendar/DateNavigationStripTest.kt": {
@@ -288,15 +288,15 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/AgendaView.kt": {
-    "mtime": 1795085247.1115847,
-    "seen": 1795085371.84467,
-    "ast_hash": "f7d1307828236dc060634c4bbf2a8584",
+    "mtime": 1795517599.4039729,
+    "seen": 1795517651.493997,
+    "ast_hash": "72e62631b90d436da64d7519f017e47d",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/TimeGrid.kt": {
-    "mtime": 1795085247.1136792,
-    "seen": 1795085371.844674,
-    "ast_hash": "8dcd73606d48e47ffe1dda179e611cf9",
+    "mtime": 1795516642.3947706,
+    "seen": 1795516812.043838,
+    "ast_hash": "e8c734b633d41304d90091598ee4b4a3",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedAiChat.kt": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedButtons.kt": {
-    "mtime": 1795085247.1176295,
-    "seen": 1795085371.844703,
-    "ast_hash": "b219d87cc665ac31625ded69ab56f297",
+    "mtime": 1795516207.936075,
+    "seen": 1795516244.712202,
+    "ast_hash": "173c1f4e5d9973d022efb0e53e3b3f0d",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedContextMenu.kt": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedCurrentTimeIndicator.kt": {
-    "mtime": 1795085247.1184802,
-    "seen": 1795085371.844705,
-    "ast_hash": "28278f510251c43c0e31107059e0e060",
+    "mtime": 1795515943.4040847,
+    "seen": 1795516115.309567,
+    "ast_hash": "f3f6eb109f37a59969c8423a27bf4541",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedEventBlock.kt": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedTaskRow.kt": {
-    "mtime": 1795085247.1193419,
-    "seen": 1795085371.8447092,
-    "ast_hash": "8e54d33b310d5d40c28d0540261aa7d2",
+    "mtime": 1795515943.4040854,
+    "seen": 1795516115.3095732,
+    "ast_hash": "6dfd3d09fc8a73a2865791c633005d2c",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedUpNextCard.kt": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/ContinuousTimeGrid.kt": {
-    "mtime": 1795085247.1121938,
-    "seen": 1795085371.844671,
-    "ast_hash": "31b9c9f1cca4a26f09efb7946c9f38a7",
+    "mtime": 1795516642.394367,
+    "seen": 1795516812.0438342,
+    "ast_hash": "01b91a09722c087c43ba3381810fae43",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/GridAndAgendaTransitions.kt": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/calendar/components/MonthCalendarView.kt": {
-    "mtime": 1795085247.113353,
-    "seen": 1795085371.844674,
-    "ast_hash": "971cbdcc56a07cc33575eb2f0cb7ad21",
+    "mtime": 1795515960.5625012,
+    "seen": 1795516115.3094778,
+    "ast_hash": "e58710228c76faf25f3d07485344839e",
     "semantic_hash": ""
   },
   "core/theme/src/main/java/com/orblabs/zaped/components/ZapedTopBar.kt": {
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "core/storage/src/main/java/com/orblabs/zaped/storage/secure/EncryptedStorageImpl.kt": {
-    "mtime": 1795427734.167,
-    "seen": 1795428059.322602,
-    "ast_hash": "73ac33c7dcc3fe3595a2ffba9c555705",
+    "mtime": 1795512500.206351,
+    "seen": 1795516115.309553,
+    "ast_hash": "3fa5ebe0cfff05f85ba2d9c0612296d4",
     "semantic_hash": ""
   },
   "core/storage/src/main/java/com/orblabs/zaped/storage/secure/SecureStorage.kt": {
@@ -480,15 +480,15 @@
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/client/KtorClientFactory.kt": {
-    "mtime": 1795428463.627,
-    "seen": 1795428586.255434,
-    "ast_hash": "7d38019844016944eaa69af1fecacd89",
+    "mtime": 1795513618.5314202,
+    "seen": 1795516115.309522,
+    "ast_hash": "bd88b482e422af290fa4ca46e2f0b75a",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/di/NetworkModule.kt": {
-    "mtime": 1795430692.92,
-    "seen": 1795430829.91803,
-    "ast_hash": "8ed6c3d05efaa18bad24bb753243a341",
+    "mtime": 1795513019.853,
+    "seen": 1795516115.309524,
+    "ast_hash": "1923d0b1343b6fa4fc8054161441b496",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/model/NetworkError.kt": {
@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "core/network/src/test/java/com/orblabs/zaped/network/KtorAuthPluginTest.kt": {
-    "mtime": 1795427806.133,
-    "seen": 1795428059.3225942,
-    "ast_hash": "5a54038bab81cb0f8a01979f753cad92",
+    "mtime": 1795512500.1506984,
+    "seen": 1795516115.309543,
+    "ast_hash": "55d6b84457ac7344b3cc116eb601371d",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/api/AuthApiService.kt": {
-    "mtime": 1795509374.507,
-    "seen": 1795509459.539155,
-    "ast_hash": "b6a062e47257ad13970b57b6a4259569",
+    "mtime": 1795513028.783,
+    "seen": 1795516115.3095198,
+    "ast_hash": "40aba696c9f50766b15cdc8b095bfb90",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/config/NetworkConfig.kt": {
@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/model/auth/AuthDtos.kt": {
-    "mtime": 1795507750.911,
-    "seen": 1795507847.424192,
-    "ast_hash": "bb73f60085274709928d3181ba816a4e",
+    "mtime": 1795513083.21,
+    "seen": 1795516115.3095272,
+    "ast_hash": "75df6651fabaf8abac24e18b0f8ba5df",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/util/SafeApiCall.kt": {
@@ -540,15 +540,15 @@
     "semantic_hash": ""
   },
   "core/network/src/test/java/com/orblabs/zaped/network/AuthApiServiceTest.kt": {
-    "mtime": 1795507766.719,
-    "seen": 1795507847.4241972,
-    "ast_hash": "5de69c6f28095ada7326025c5526fa66",
+    "mtime": 1795513105.108,
+    "seen": 1795516115.30954,
+    "ast_hash": "f5fcff91e9b2a31825303dccc8f60ea1",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/auth/SignInScreen.kt": {
-    "mtime": 1795423378.384,
-    "seen": 1795423471.337319,
-    "ast_hash": "275f37b0ff1a47aba41cf8ea87a40f1b",
+    "mtime": 1795515978.0203555,
+    "seen": 1795516115.309464,
+    "ast_hash": "d9e63d0d0e96b49b64264d29d989b3f8",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/auth/SignInViewModel.kt": {
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/auth/SignUpScreen.kt": {
-    "mtime": 1795423391.797,
-    "seen": 1795423471.337321,
-    "ast_hash": "4bb04a7c955456dde7de0962c608395c",
+    "mtime": 1795515978.0534155,
+    "seen": 1795516115.3094661,
+    "ast_hash": "d59db50e16e6385501c32fb486ed60dc",
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/auth/SignUpViewModel.kt": {
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "app/src/main/java/com/orblabs/zaped/feature/auth/GoogleSignInHelper.kt": {
-    "mtime": 1795417561.763,
-    "seen": 1795417671.3270981,
-    "ast_hash": "593b4f9301ab23801e16260f6cc642d7",
+    "mtime": 1795512500.147227,
+    "seen": 1795516115.309462,
+    "ast_hash": "d57c143976992162fb9e47cc2975c32e",
     "semantic_hash": ""
   },
   "core/network/src/main/java/com/orblabs/zaped/network/api/CalendarApiService.kt": {
@@ -621,6 +621,60 @@
     "mtime": 1795431001.316,
     "seen": 1795431121.369837,
     "ast_hash": "3c9b826e8e2772947f85ab3bb7b8f039",
+    "semantic_hash": ""
+  },
+  "test.kt": {
+    "mtime": 1795509818.7586136,
+    "seen": 1795510749.6433878,
+    "ast_hash": "8ef20f377672edbcbca40ad6492e4890",
+    "semantic_hash": ""
+  },
+  "test-json.kt": {
+    "mtime": 1795513064.524128,
+    "seen": 1795516115.309591,
+    "ast_hash": "a3c5744da8c62bf3df9b60d177b56408",
+    "semantic_hash": ""
+  },
+  "test-ktor.kt": {
+    "mtime": 1795512500.2116036,
+    "seen": 1795516115.309592,
+    "ast_hash": "438f96b1e77cf01d810ab5e35c8bf60a",
+    "semantic_hash": ""
+  },
+  "update_ktor.sh": {
+    "mtime": 1795513618.5208933,
+    "seen": 1795516115.3095932,
+    "ast_hash": "498442b9399bd82f98bfbe38d825e932",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/calendar/model/EventColors.kt": {
+    "mtime": 1795516610.5917552,
+    "seen": 1795516812.043842,
+    "ast_hash": "d232084c0626f058c0ddfa46197a372f",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/orblabs/zaped/feature/calendar/model/EventColorsTest.kt": {
+    "mtime": 1795516758.9373226,
+    "seen": 1795516812.0438578,
+    "ast_hash": "a29703ce6e355b17a61a550eac999dc2",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/calendar/model/UpNextEvent.kt": {
+    "mtime": 1795517599.4042552,
+    "seen": 1795517651.494007,
+    "ast_hash": "ce2284ad27ad2229a982d6c4ff6934a6",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/orblabs/zaped/feature/calendar/model/UpNextEventTest.kt": {
+    "mtime": 1795517612.238638,
+    "seen": 1795517651.4940228,
+    "ast_hash": "b366e415a5d580fc57270c84fd1d9df4",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/orblabs/zaped/feature/calendar/components/CalendarViewMenu.kt": {
+    "mtime": 1795520929.0870554,
+    "seen": 1795521647.669447,
+    "ast_hash": "2c12ef8f49f48a70a0ce62fa38371877",
     "semantic_hash": ""
   }
 }

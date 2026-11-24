@@ -26,7 +26,7 @@ class FakeAuthApiService : AuthApiService {
         return NetworkResult.Success(
             AuthResponse(
                 token = "fake-jwt-token",
-                user = UserDto(id = "user-1", email = request.email)
+                user = UserDto(id = "user-1", email = request.email, name = "", emailVerified = false, createdAt = "", updatedAt = "")
             )
         )
     }
@@ -35,7 +35,7 @@ class FakeAuthApiService : AuthApiService {
         return NetworkResult.Success(
             AuthResponse(
                 token = "fake-jwt-token",
-                user = UserDto(id = "user-1", email = request.email)
+                user = UserDto(id = "user-1", email = request.email, name = "", emailVerified = false, createdAt = "", updatedAt = "")
             )
         )
     }
@@ -44,7 +44,7 @@ class FakeAuthApiService : AuthApiService {
         return NetworkResult.Success(
             AuthResponse(
                 token = "google-fake-jwt-token",
-                user = UserDto(id = "user-1", email = "google@example.com")
+                user = UserDto(id = "user-1", email = "google@example.com", name = "", emailVerified = false, createdAt = "", updatedAt = "")
             )
         )
     }
@@ -54,7 +54,7 @@ class FakeAuthApiService : AuthApiService {
     override suspend fun getSession(): NetworkResult<com.orblabs.zaped.network.model.auth.SessionResponse> {
         return NetworkResult.Success(
             com.orblabs.zaped.network.model.auth.SessionResponse(
-                user = UserDto(id = "user-1", email = "jo@example.com", name = "Jo")
+                user = UserDto(id = "user-1", email = "jo@example.com", name = "Jo", emailVerified = false, createdAt = "", updatedAt = "")
             )
         )
     }

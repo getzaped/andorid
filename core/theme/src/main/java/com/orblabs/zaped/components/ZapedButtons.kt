@@ -1,16 +1,18 @@
 package com.orblabs.zaped.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.RadiusButton
+import com.orblabs.zaped.theme.zapedShadow
 
 @Composable
 fun ZapedButtonPrimary(
@@ -24,7 +26,7 @@ fun ZapedButtonPrimary(
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(
             containerColor = zc.primaryBase,
-            contentColor = zc.textWhite0,
+            contentColor = zc.textOnAccent,
         ),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(RadiusButton),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -40,14 +42,16 @@ fun ZapedButtonStroke(
     content: @Composable () -> Unit
 ) {
     val zc = LocalZapedColors.current
+    val shape = RoundedCornerShape(RadiusButton)
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.zapedShadow(zc.shadowXs, shape),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = zc.textStrong950,
+            containerColor = zc.bgWhite0,
+            contentColor = zc.textSub600,
         ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, zc.strokeSoft200),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(RadiusButton),
+        border = BorderStroke(1.dp, zc.strokeSoft200),
+        shape = shape,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         content()
@@ -66,7 +70,7 @@ fun ZapedButtonLighter(
         modifier = modifier,
         colors = ButtonDefaults.buttonColors(
             containerColor = zc.bgWeak50,
-            contentColor = zc.textStrong950,
+            contentColor = zc.textSub600,
         ),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(RadiusButton),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

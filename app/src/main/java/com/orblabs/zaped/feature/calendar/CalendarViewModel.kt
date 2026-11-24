@@ -136,6 +136,9 @@ class CalendarViewModel @Inject constructor(
 
         val positionedMap = datesToPosition.associateWith { date ->
             val dayEvents = eventsList.filter { event ->
+                // All-day events live outside the timed grid: including them makes
+                // every timed event look like it overlaps and splits into columns.
+                if (event.isAllDay) return@filter false
                 val start = event.startTime.toLocalDate()
                 val end = event.endTime.toLocalDate()
                 !date.isBefore(start) && !date.isAfter(end)
@@ -260,6 +263,8 @@ private fun CalendarEventDto.toDomainModel(): CalendarEvent {
         endTime = parsedEndTime,
         description = description ?: "",
         category = EventCategory.WORK,
+        colorHex = calendarColor.takeIf { it.isNotBlank() },
+        isAllDay = isAllDay,
         location = location ?: "",
     )
 }

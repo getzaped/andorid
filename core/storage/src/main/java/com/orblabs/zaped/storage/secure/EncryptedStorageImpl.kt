@@ -25,15 +25,15 @@ class EncryptedStorageImpl @Inject constructor(
     }
 
     override fun saveString(key: String, value: String) {
-        sharedPreferences.edit { putString(key, value) }
+        sharedPreferences.edit(commit = true) { putString(key, value) }
     }
 
     override fun remove(key: String) {
-        sharedPreferences.edit { remove(key) }
+        sharedPreferences.edit(commit = true) { remove(key) }
     }
 
     override fun clearAll() {
-        sharedPreferences.edit { clear() }
+        sharedPreferences.edit(commit = true) { clear() }
     }
 
     companion object {

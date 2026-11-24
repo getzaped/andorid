@@ -1,6 +1,7 @@
 package com.orblabs.zaped.components
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,9 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.ZapedTheme
+import com.orblabs.zaped.theme.zapedShadow
 
 // Placeholder glyphs drawn inline (no icon dependency) until a real icon set
 // is chosen — swap these ImageVectors for the final ones without touching the
@@ -76,6 +79,8 @@ private val AskAiIconPlaceholder: ImageVector by lazy {
     }
 }
 
+private val PillShape = RoundedCornerShape(percent = 50)
+
 private inline fun placeholderIcon(
     name: String,
     block: ImageVector.Builder.() -> Unit,
@@ -109,8 +114,8 @@ enum class ZapedSection(
  * [NavigationBar] with the navigable sections, plus a separate Ask AI
  * call-to-action pill.
  *
- * The scrim mirrors drawable/nav.xml in light theme (translucent white) and
- * adapts to dark theme via the theme surface color.
+ * The glass follows the design's `.pill` rule: bg-white-0 at 82% with a
+ * stroke-soft-200 ring and shadow-md, in both light and dark mode.
  *
  * Stateless and navigation-free: the caller decides what a click does
  * (navigate for the tab sections, open a modal for [ZapedSection.ASK_AI]) and
@@ -123,6 +128,7 @@ fun ZapedBottomBar(
     onSectionClick: (ZapedSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val zc = LocalZapedColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -132,16 +138,18 @@ fun ZapedBottomBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Material NavigationBar restyled into the floating pill: translucent
-        // theme surface, no tonal elevation, no extra window insets (the
-        // host Scaffold already applies system bar insets).
+        // Material NavigationBar restyled into the floating pill: glass
+        // surface, no tonal elevation, no extra window insets (the host
+        // Scaffold already applies system bar insets).
         NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+            containerColor = zc.bgWhite0.copy(alpha = 0.82f),
             tonalElevation = 0.dp,
             windowInsets = WindowInsets(0, 0, 0, 0),
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(percent = 50)),
+                .zapedShadow(zc.shadowMd, PillShape)
+                .clip(PillShape)
+                .border(1.dp, zc.strokeSoft200, PillShape),
         ) {
             listOf(ZapedSection.CALENDAR, ZapedSection.TASKS).forEach { section ->
                 NavigationBarItem(
@@ -155,11 +163,11 @@ fun ZapedBottomBar(
                     selected = section == selectedSection,
                     onClick = { onSectionClick(section) },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedIconColor = zc.textStrong950,
+                        selectedTextColor = zc.textStrong950,
+                        indicatorColor = zc.bgWeak50,
+                        unselectedIconColor = zc.textSoft400,
+                        unselectedTextColor = zc.textSoft400,
                     ),
                 )
             }
@@ -181,10 +189,12 @@ private fun AskAiCta(
     onAskAiClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val zc = LocalZapedColors.current
     Surface(
-        shape = RoundedCornerShape(percent = 50),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-        modifier = modifier,
+        shape = PillShape,
+        color = zc.bgWhite0.copy(alpha = 0.82f),
+        border = BorderStroke(1.dp, zc.strokeSoft200),
+        modifier = modifier.zapedShadow(zc.shadowMd, PillShape),
     ) {
         Row(
             modifier = Modifier
@@ -204,11 +214,11 @@ private fun AskAiCta(
                 Icon(
                     imageVector = ZapedSection.ASK_AI.icon,
                     contentDescription = null, // label carries the meaning
-                    tint = MaterialTheme.colorScheme.inversePrimary,
+                    tint = zc.aiBase,
                 )
                 Text(
                     text = ZapedSection.ASK_AI.label,
-                    color = MaterialTheme.colorScheme.inversePrimary,
+                    color = zc.aiBase,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }

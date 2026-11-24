@@ -25,7 +25,12 @@ interface AuthApiService {
 
 class KtorAuthApiService(
     private val httpClient: HttpClient,
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = Json { 
+        ignoreUnknownKeys = true 
+        encodeDefaults = false
+        @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+        explicitNulls = false
+    },
 ) : AuthApiService {
 
     private fun processResponseToken(response: io.ktor.client.statement.HttpResponse, body: AuthResponse): AuthResponse {

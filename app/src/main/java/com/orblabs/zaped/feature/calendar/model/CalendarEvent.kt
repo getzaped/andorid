@@ -10,7 +10,9 @@ import java.time.LocalDateTime
  * @property startTime Start date and time of the event.
  * @property endTime End date and time of the event.
  * @property description Detailed description or notes for the event.
- * @property colorHex Color in ARGB hex format (e.g., 0xFF4285F4L for Google Blue).
+ * @property category Fallback palette when the source calendar has no colour.
+ * @property colorHex Colour of the source calendar as "#RRGGBB" or "#AARRGGBB"; null when unknown.
+ * @property isAllDay Whether the event spans whole days instead of a time range.
  * @property location Optional location name or address.
  */
 data class CalendarEvent(
@@ -20,6 +22,8 @@ data class CalendarEvent(
     val endTime: LocalDateTime,
     val description: String = "",
     val category: EventCategory = EventCategory.WORK,
+    val colorHex: String? = null,
+    val isAllDay: Boolean = false,
     val location: String = "",
 )
 

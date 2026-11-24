@@ -45,7 +45,7 @@ class AuthRepositoryImpl @Inject constructor(
         val token = secureStorage.getAuthToken()
         if (!token.isNullOrBlank()) {
             _authState.value = AuthState.Authenticated(
-                UserProfile(id = "user", email = "session@active")
+                UserProfile(id = "user", email = "session@active", name = "Session User")
             )
             CoroutineScope(Dispatchers.IO).launch {
                 fetchSession()

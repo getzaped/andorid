@@ -107,7 +107,11 @@ fun SignUpScreen(
                 .height(48.dp)
         ) {
             if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = LocalContentColor.current,
+                    strokeWidth = 2.dp,
+                )
             } else {
                 Text(text = "Sign Up", fontSize = 16.sp)
             }

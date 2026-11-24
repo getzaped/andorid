@@ -25,7 +25,7 @@ class AuthApiServiceTest {
         val mockEngine = MockEngine { request ->
             assertEquals("/api/auth/sign-in/email", request.url.encodedPath)
             respond(
-                content = """{"user":{"id":"u1","email":"test@example.com"}}""",
+                content = """{"user":{"id":"u1","email":"test@example.com","name":"","emailVerified":false,"createdAt":"","updatedAt":""}}""",
                 status = HttpStatusCode.OK,
                 headers = headersOf(
                     HttpHeaders.ContentType to listOf("application/json"),
@@ -51,7 +51,7 @@ class AuthApiServiceTest {
         val mockEngine = MockEngine { request ->
             assertEquals("/api/auth/sign-in/social", request.url.encodedPath)
             respond(
-                content = """{"token":"raw_session_token","user":{"id":"u2","email":"google@example.com","name":"Google User","emailVerified":true},"redirect":false}""",
+                content = """{"token":"raw_session_token","user":{"id":"u2","email":"google@example.com","name":"Google User","emailVerified":true,"createdAt":"","updatedAt":""},"redirect":false}""",
                 status = HttpStatusCode.OK,
                 headers = headersOf(
                     HttpHeaders.ContentType to listOf("application/json"),

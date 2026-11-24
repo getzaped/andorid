@@ -231,8 +231,8 @@ private fun AiOption(
         if (badge != null) {
             ZapedBadge(
                 text = badge,
-                containerColor = zc.aiBase,
-                contentColor = zc.textWhite0
+                containerColor = zc.aiLighter,
+                contentColor = zc.aiBase
             )
         }
     }

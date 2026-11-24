@@ -140,6 +140,36 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun allDayEventsDoNotSplitTimedEventsIntoColumns() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher()) {
+            viewModel.uiState.collect {}
+        }
+        viewModel.selectDate(today)
+
+        val allDay = CalendarEvent(
+            id = "all-day",
+            title = "Holiday",
+            startTime = today.atStartOfDay(),
+            endTime = today.plusDays(1).atStartOfDay(),
+            isAllDay = true,
+        )
+        val meeting = CalendarEvent(
+            id = "meeting",
+            title = "Orb labs",
+            startTime = LocalDateTime.of(today, LocalTime.of(12, 0)),
+            endTime = LocalDateTime.of(today, LocalTime.of(13, 0)),
+        )
+
+        viewModel.setEvents(listOf(allDay, meeting))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val positionedToday = viewModel.uiState.value.positionedEventsByDay[today]
+        assertEquals(1, positionedToday?.size)
+        assertEquals("meeting", positionedToday?.first()?.event?.id)
+        assertEquals(1, positionedToday?.first()?.totalColumns)
+    }
+
+    @Test
     fun authenticatedUserInitialsAreReflectedInUiState() = runTest {
         backgroundScope.launch(UnconfinedTestDispatcher()) {
             viewModel.uiState.collect {}
@@ -166,6 +196,8 @@ class CalendarViewModelTest {
                     id = "evt-123",
                     title = "Orb labs",
                     description = "DC meet cheyam",
+                    calendarColor = "#4285F4",
+                    isAllDay = true,
                     startsAt = "2026-11-23T06:30:00.000Z",
                     endsAt = "2026-11-23T07:30:00.000Z"
                 )
@@ -179,6 +211,8 @@ class CalendarViewModelTest {
         assertEquals(1, state.events.size)
         assertEquals("Orb labs", state.events.first().title)
         assertEquals("evt-123", state.events.first().id)
+        assertEquals("#4285F4", state.events.first().colorHex)
+        assertTrue(state.events.first().isAllDay)
     }
 
     private class FakeAuthRepository : AuthRepository {
