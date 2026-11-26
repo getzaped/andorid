@@ -5,13 +5,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
@@ -20,6 +25,7 @@ import com.orblabs.zaped.feature.auth.SignInViewModel
 import com.orblabs.zaped.feature.auth.SignUpScreen
 import com.orblabs.zaped.feature.auth.SignUpViewModel
 import com.orblabs.zaped.feature.auth.WelcomeScreen
+import com.orblabs.zaped.feature.settings.SettingsEffect
 import com.orblabs.zaped.feature.settings.SettingsScreen
 import com.orblabs.zaped.feature.settings.SettingsViewModel
 
@@ -35,12 +41,21 @@ import com.orblabs.zaped.feature.settings.SettingsViewModel
 fun ZapedApp(modifier: Modifier = Modifier) {
     val rootViewModel: RootViewModel = hiltViewModel()
     val authState by rootViewModel.authState.collectAsStateWithLifecycle()
+    val hasCalendarConnectReturn by rootViewModel.hasCalendarConnectReturn.collectAsStateWithLifecycle()
 
-    ZapedNavHost(authState = authState, modifier = modifier)
+    ZapedNavHost(
+        authState = authState,
+        hasCalendarConnectReturn = hasCalendarConnectReturn,
+        modifier = modifier,
+    )
 }
 
 @Composable
-private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
+private fun ZapedNavHost(
+    authState: AuthState,
+    hasCalendarConnectReturn: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val backStack = rememberNavBackStack(startDestination(authState))
 
     // Swap the whole stack on auth flow changes (login/logout), following the
@@ -61,10 +76,27 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
         }
     }
 
+    // Back from Google's consent screen: Settings finishes the connection, so make sure
+    // it is on screen (the app may have been relaunched onto the calendar by the link).
+    LaunchedEffect(authState, hasCalendarConnectReturn) {
+        if (authState is AuthState.Authenticated &&
+            hasCalendarConnectReturn &&
+            backStack.lastOrNull() != MainNavKey.Settings
+        ) {
+            backStack.add(MainNavKey.Settings)
+        }
+    }
+
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
         onBack = { backStack.removeLastOrNull() },
+        // Each back stack entry gets its own ViewModels, cleared when it leaves the stack:
+        // a signed-out session's screens don't carry into the next one, and forms start fresh.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
         transitionSpec = {
             slideInHorizontally(
                 initialOffsetX = { it },
@@ -104,13 +136,16 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
 
             entry<ZapedNavKey.SignIn> {
                 val viewModel: SignInViewModel = hiltViewModel()
-                val state by viewModel.authState.collectAsStateWithLifecycle()
-                val errorMessage = (state as? AuthState.Error)?.message
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                // Coming back from Sign up reuses this entry; start without the old error.
+                LaunchedEffect(Unit) { viewModel.clearError() }
                 SignInScreen(
-                    isLoading = state is AuthState.Loading,
-                    errorMessage = errorMessage,
+                    isLoading = state.isLoading,
+                    errorMessage = state.error,
                     onSignIn = viewModel::login,
                     onGoogleSignIn = viewModel::loginWithGoogle,
+                    onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignUp = { 
                         backStack.removeAll { it == ZapedNavKey.SignUp }
                         backStack.add(ZapedNavKey.SignUp) 
@@ -120,13 +155,15 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
 
             entry<ZapedNavKey.SignUp> {
                 val viewModel: SignUpViewModel = hiltViewModel()
-                val state by viewModel.authState.collectAsStateWithLifecycle()
-                val errorMessage = (state as? AuthState.Error)?.message
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { viewModel.clearError() }
                 SignUpScreen(
-                    isLoading = state is AuthState.Loading,
-                    errorMessage = errorMessage,
+                    isLoading = state.isLoading,
+                    errorMessage = state.error,
                     onSignUp = viewModel::signup,
                     onGoogleSignUp = viewModel::loginWithGoogle,
+                    onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignIn = { 
                         backStack.removeAll { it == ZapedNavKey.SignIn }
                         backStack.add(ZapedNavKey.SignIn) 
@@ -141,11 +178,27 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
             entry<MainNavKey.Settings> {
                 val viewModel: SettingsViewModel = hiltViewModel()
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val uriHandler = LocalUriHandler.current
+                val snackbarHostState = remember { SnackbarHostState() }
+                LaunchedEffect(viewModel) {
+                    viewModel.effect.collect { effect ->
+                        when (effect) {
+                            is SettingsEffect.OpenUrl -> {
+                                val opened = runCatching { uriHandler.openUri(effect.url) }.isSuccess
+                                if (!opened) snackbarHostState.showSnackbar("Couldn't open the browser.")
+                            }
+                            is SettingsEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                        }
+                    }
+                }
                 SettingsScreen(
                     uiState = uiState,
                     onThemeChange = viewModel::updateTheme,
+                    onConnectGoogleCalendar = viewModel::connectGoogleCalendar,
+                    onRetryIntegrations = viewModel::loadConnections,
                     onBack = { backStack.removeAt(backStack.lastIndex) },
-                    onLogout = viewModel::logout
+                    onLogout = viewModel::logout,
+                    snackbarHostState = snackbarHostState,
                 )
             }
         },

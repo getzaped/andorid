@@ -2,8 +2,10 @@ package com.orblabs.zaped.network.di
 
 import com.orblabs.zaped.network.api.AuthApiService
 import com.orblabs.zaped.network.api.CalendarApiService
+import com.orblabs.zaped.network.api.CalendarConnectionApiService
 import com.orblabs.zaped.network.api.KtorAuthApiService
 import com.orblabs.zaped.network.api.KtorCalendarApiService
+import com.orblabs.zaped.network.api.KtorCalendarConnectionApiService
 import com.orblabs.zaped.network.api.KtorTodoApiService
 import com.orblabs.zaped.network.api.TodoApiService
 import com.orblabs.zaped.network.client.KtorClientFactory
@@ -56,6 +58,14 @@ object NetworkModule {
         httpClient: HttpClient
     ): CalendarApiService {
         return KtorCalendarApiService(httpClient)
+    }
+
+    @Provides
+    @Singleton
+    fun provideCalendarConnectionApiService(
+        httpClient: HttpClient
+    ): CalendarConnectionApiService {
+        return KtorCalendarConnectionApiService(httpClient)
     }
 
     @Provides

@@ -138,8 +138,7 @@ internal fun CalendarViewMenu(
             CalendarViewMenuRow(
                 label = "Days",
                 icon = CalendarDaysIcon,
-                selected = currentMode == CalendarViewMode.DAY_1 ||
-                    currentMode == CalendarViewMode.DAYS_3,
+                selected = currentMode != CalendarViewMode.SCHEDULED,
                 onClick = { onModeSelected(CalendarViewMode.DAY_1) },
             )
             CalendarViewMenuRow(
@@ -201,6 +200,7 @@ private fun CalendarViewMenuRow(
 private fun CalendarViewMode.triggerLabel(): String = when (this) {
     CalendarViewMode.SCHEDULED -> "Schedule"
     CalendarViewMode.DAY_1, CalendarViewMode.DAYS_3 -> "Days"
+    CalendarViewMode.DAYS_7 -> "Week"
 }
 
 // --- Icons ---

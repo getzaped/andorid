@@ -1,6 +1,5 @@
 package com.orblabs.zaped.feature.auth
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,6 +60,8 @@ fun SignUpScreen(
     onGoogleSignUp: (idToken: String) -> Unit,
     onNavigateToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    onInputChanged: () -> Unit = {},
+    errorKey: Long = 0,
 ) {
     val zc = LocalZapedColors.current
     val context = LocalContext.current
@@ -71,6 +72,11 @@ fun SignUpScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    // Editing any field means the last error no longer applies.
+    fun inputChanged() {
+        googleError = null
+        onInputChanged()
+    }
 
     // Validation & Submit helper
     fun validateAndSubmit() {
@@ -78,37 +84,26 @@ fun SignUpScreen(
         val trimmedName = name.trim()
         val trimmedEmail = email.trim()
 
-        when {
-            trimmedName.isEmpty() -> {
-                Toast.makeText(context, "Please enter your name", Toast.LENGTH_SHORT).show()
-            }
-            trimmedEmail.isEmpty() -> {
-                Toast.makeText(context, "Please enter your email address", Toast.LENGTH_SHORT).show()
-            }
-            !EmailValidator.isValid(trimmedEmail) -> {
-                Toast.makeText(context, "Please enter a valid email address", Toast.LENGTH_SHORT).show()
-            }
-            password.isEmpty() -> {
-                Toast.makeText(context, "Please enter a password", Toast.LENGTH_SHORT).show()
-            }
-            password.length < 6 -> {
-                Toast.makeText(context, "Password must be at least 6 characters long", Toast.LENGTH_SHORT).show()
-            }
-            else -> {
-                onSignUp(trimmedName, trimmedEmail, password)
-            }
+        val validationError = when {
+            trimmedName.isEmpty() -> "Please enter your name"
+            trimmedEmail.isEmpty() -> "Please enter your email address"
+            !EmailValidator.isValid(trimmedEmail) -> "Please enter a valid email address"
+            password.isEmpty() -> "Please enter a password"
+            password.length < 6 -> "Password must be at least 6 characters long"
+            else -> null
+        }
+        if (validationError != null) {
+            // Shown on every tap, even when it's the same message as last time.
+            showAuthToast(context, validationError)
+        } else {
+            googleError = null
+            onSignUp(trimmedName, trimmedEmail, password)
         }
     }
 
 
 
-    // Display Toast error messages when errorMessage or googleError changes
-    val shownError = errorMessage ?: googleError
-    LaunchedEffect(shownError) {
-        if (!shownError.isNullOrBlank()) {
-            Toast.makeText(context, formatUserFriendlyError(shownError), Toast.LENGTH_SHORT).show()
-        }
-    }
+    AuthErrorToast(message = errorMessage ?: googleError?.let(::formatUserFriendlyError), key = errorKey)
 
     Column(
         modifier = modifier
@@ -150,7 +145,10 @@ fun SignUpScreen(
         ) {
             ZapedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                    name = it
+                    inputChanged()
+                },
                 label = "Name",
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next
@@ -162,7 +160,10 @@ fun SignUpScreen(
 
             ZapedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                    email = it
+                    inputChanged()
+                },
                 label = "Email",
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
@@ -175,7 +176,10 @@ fun SignUpScreen(
 
             ZapedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    inputChanged()
+                },
                 label = "Password",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(

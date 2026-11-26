@@ -22,6 +22,10 @@ interface CalendarRepository {
     suspend fun createEvent(request: CreateCalendarEventRequest): NetworkResult<CalendarEvent>
     suspend fun updateEvent(id: String, request: UpdateCalendarEventRequest): NetworkResult<CalendarEvent>
     suspend fun deleteEvent(id: String): NetworkResult<Unit>
+    suspend fun respondToEvent(id: String, response: String): NetworkResult<CalendarEvent>
+
+    /** Forgets cached events, e.g. on sign-out. */
+    fun clear()
 }
 
 class CalendarRepositoryImpl(
@@ -117,6 +121,25 @@ class CalendarRepositoryImpl(
         }
     }
 
+    override fun clear() {
+        _events.value = emptyList()
+    }
+
+    override suspend fun respondToEvent(id: String, response: String): NetworkResult<CalendarEvent> {
+        val result = api.respondToEvent(
+            id,
+            com.orblabs.zaped.network.model.calendar.RespondCalendarEventRequest(response = response),
+        )
+        return when (result) {
+            is NetworkResult.Success -> {
+                val domain = result.data.toDomainModel()
+                _events.value = _events.value.map { if (it.id == id) domain else it }
+                NetworkResult.Success(domain)
+            }
+            is NetworkResult.Error -> NetworkResult.Error(result.error)
+        }
+    }
+
     private fun CalendarEventDto.toDomainModel(): CalendarEvent {
         val startStr = startsAt
         val endStr = endsAt
@@ -155,6 +178,8 @@ class CalendarRepositoryImpl(
             calendarName = calendarName,
             conferenceUrl = conferenceUrl,
             responseStatus = responseStatus,
+            canRespond = canRespond,
+            isEditable = isEditable,
         )
     }
 
