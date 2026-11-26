@@ -1,42 +1,40 @@
 package com.orblabs.zaped.feature.calendar.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 
-@OptIn(ExperimentalAnimationApi::class)
+/**
+ * Switches between the agenda list and the time grid.
+ *
+ * Keyed on agenda-vs-grid only: 1-day and 3-day are the same grid at a different zoom, so
+ * it stays composed (keeping its scroll and pager position) and morphs between them.
+ */
 @Composable
 fun GridAgendaTransition(
     currentMode: CalendarViewMode,
     modifier: Modifier = Modifier,
-    content: @Composable (CalendarViewMode) -> Unit
+    content: @Composable (isAgenda: Boolean) -> Unit
 ) {
     AnimatedContent(
-        targetState = currentMode,
+        targetState = currentMode == CalendarViewMode.SCHEDULED,
         transitionSpec = {
-            if (targetState == CalendarViewMode.SCHEDULED || initialState == CalendarViewMode.SCHEDULED) {
-                // Smooth slide/fade for Agenda vs Grid
-                (slideInVertically(spring()) { it / 4 } + fadeIn(spring()) + scaleIn(initialScale = 0.95f)) togetherWith
-                        (slideOutVertically(spring()) { -it / 4 } + fadeOut(spring()) + scaleOut(targetScale = 0.95f))
-            } else {
-                // Just fade when changing grid modes (1, 3, 7 days) if we want, or no transition if we use continuous pinch
-                fadeIn(tween(200)) togetherWith fadeOut(tween(200))
-            }
+            // Fade-through: the old view leaves quickly, the new one settles in.
+            (fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                scaleIn(tween(220, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.98f)) togetherWith
+                fadeOut(tween(90, easing = FastOutSlowInEasing))
         },
         modifier = modifier,
         label = "GridAgendaTransition"
-    ) { mode ->
-        content(mode)
+    ) { isAgenda ->
+        content(isAgenda)
     }
 }

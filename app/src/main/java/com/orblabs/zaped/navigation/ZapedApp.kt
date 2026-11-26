@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.orblabs.zaped.auth.model.AuthState
@@ -89,6 +91,12 @@ private fun ZapedNavHost(
         backStack = backStack,
         modifier = modifier,
         onBack = { backStack.removeLastOrNull() },
+        // Each back stack entry gets its own ViewModels, cleared when it leaves the stack:
+        // a signed-out session's screens don't carry into the next one, and forms start fresh.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
         transitionSpec = {
             slideInHorizontally(
                 initialOffsetX = { it },
@@ -128,13 +136,16 @@ private fun ZapedNavHost(
 
             entry<ZapedNavKey.SignIn> {
                 val viewModel: SignInViewModel = hiltViewModel()
-                val state by viewModel.authState.collectAsStateWithLifecycle()
-                val errorMessage = (state as? AuthState.Error)?.message
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                // Coming back from Sign up reuses this entry; start without the old error.
+                LaunchedEffect(Unit) { viewModel.clearError() }
                 SignInScreen(
-                    isLoading = state is AuthState.Loading,
-                    errorMessage = errorMessage,
+                    isLoading = state.isLoading,
+                    errorMessage = state.error,
                     onSignIn = viewModel::login,
                     onGoogleSignIn = viewModel::loginWithGoogle,
+                    onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignUp = { 
                         backStack.removeAll { it == ZapedNavKey.SignUp }
                         backStack.add(ZapedNavKey.SignUp) 
@@ -144,13 +155,15 @@ private fun ZapedNavHost(
 
             entry<ZapedNavKey.SignUp> {
                 val viewModel: SignUpViewModel = hiltViewModel()
-                val state by viewModel.authState.collectAsStateWithLifecycle()
-                val errorMessage = (state as? AuthState.Error)?.message
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { viewModel.clearError() }
                 SignUpScreen(
-                    isLoading = state is AuthState.Loading,
-                    errorMessage = errorMessage,
+                    isLoading = state.isLoading,
+                    errorMessage = state.error,
                     onSignUp = viewModel::signup,
                     onGoogleSignUp = viewModel::loginWithGoogle,
+                    onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignIn = { 
                         backStack.removeAll { it == ZapedNavKey.SignIn }
                         backStack.add(ZapedNavKey.SignIn) 

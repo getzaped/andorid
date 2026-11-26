@@ -45,6 +45,9 @@ interface CalendarConnectionRepository {
     /** Finishes the OAuth flow for [connectReturn] and clears it from [pendingConnectReturn]. */
     suspend fun completeConnect(connectReturn: CalendarConnectReturn): NetworkResult<CalendarConnectOutcome>
     fun notifyCalendarsChanged()
+
+    /** Forgets cached connections and any pending OAuth return, e.g. on sign-out. */
+    fun clear()
 }
 
 class CalendarConnectionRepositoryImpl(
@@ -103,6 +106,11 @@ class CalendarConnectionRepositoryImpl(
             }
             is NetworkResult.Error -> result
         }
+    }
+
+    override fun clear() {
+        _connections.value = emptyList()
+        _pendingConnectReturn.value = null
     }
 
     override fun notifyCalendarsChanged() {

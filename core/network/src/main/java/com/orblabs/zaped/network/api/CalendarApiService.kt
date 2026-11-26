@@ -5,6 +5,7 @@ import com.orblabs.zaped.network.model.calendar.CalendarEventDto
 import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest
 import com.orblabs.zaped.network.model.calendar.DeleteCalendarEventResponse
+import com.orblabs.zaped.network.model.calendar.RespondCalendarEventRequest
 import com.orblabs.zaped.network.util.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -35,6 +36,12 @@ interface CalendarApiService {
     suspend fun deleteEvent(
         id: String,
     ): NetworkResult<DeleteCalendarEventResponse>
+
+    /** RSVP to an event the user is invited to. */
+    suspend fun respondToEvent(
+        id: String,
+        request: RespondCalendarEventRequest,
+    ): NetworkResult<CalendarEventDto>
 }
 
 class KtorCalendarApiService(
@@ -76,5 +83,14 @@ class KtorCalendarApiService(
         id: String,
     ): NetworkResult<DeleteCalendarEventResponse> = safeApiCall {
         httpClient.delete("${ApiEndpoints.DELETE_CALENDAR_EVENTS}/$id").body()
+    }
+
+    override suspend fun respondToEvent(
+        id: String,
+        request: RespondCalendarEventRequest,
+    ): NetworkResult<CalendarEventDto> = safeApiCall {
+        httpClient.post("${ApiEndpoints.POST_CALENDAR_EVENTS}/$id/respond") {
+            setBody(request)
+        }.body()
     }
 }
