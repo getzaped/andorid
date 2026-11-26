@@ -1,5 +1,6 @@
 package com.orblabs.zaped.feature.settings
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,11 +17,19 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orblabs.zaped.data.model.CalendarAccessRole
+import com.orblabs.zaped.data.model.CalendarConnection
+import com.orblabs.zaped.data.model.CalendarConnectionStatus
+import com.orblabs.zaped.data.model.ConnectedCalendar
+import com.orblabs.zaped.data.model.parseCalendarColor
+import java.time.Instant
 
-
+/** Status green for an active connection; the theme has no success token yet. */
+private val ActiveGreen = Color(0xFF1DAF61)
 
 /**
  * Full-screen settings, rendered over the signed-in shell
@@ -31,14 +40,18 @@ import androidx.compose.ui.unit.sp
 fun SettingsScreen(
     uiState: SettingsUiState,
     onThemeChange: (String) -> Unit,
+    onConnectGoogleCalendar: () -> Unit,
+    onRetryIntegrations: () -> Unit,
     onBack: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollState = rememberScrollState()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Settings", fontSize = 20.sp) },
@@ -67,7 +80,10 @@ fun SettingsScreen(
 //                onThemeChange = onThemeChange
 //            )
             SettingsIntegrationSection(
-                userEmail = uiState.userEmail
+                integrations = uiState.integrations,
+                isConnecting = uiState.isConnecting,
+                onConnect = onConnectGoogleCalendar,
+                onRetry = onRetryIntegrations,
             )
 
             Button(
@@ -183,70 +199,12 @@ fun SettingsAppearanceSection(
 }
 
 @Composable
-fun SettingsTaskSection() {
-    var blockLength by remember { mutableStateOf("30m") }
-    var calendarStartsAt by remember { mutableStateOf("8 AM") }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SectionTitle(text = "Task")
-
-        SectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Default block length",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Used when task without a length is put on the calendar",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    SegmentedControl(
-                        options = listOf("15m", "30m", "45m", "1hr", "1h 30m"),
-                        selectedOption = blockLength,
-                        onOptionSelected = { blockLength = it }
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Calendar starts at",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "The hour the calendar scrolls to when it opens",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    SegmentedControl(
-                        options = listOf("6 AM", "7 AM", "8 AM", "9 AM", "10 AM"),
-                        selectedOption = calendarStartsAt,
-                        onOptionSelected = { calendarStartsAt = it }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsIntegrationSection(userEmail: String?) {
+fun SettingsIntegrationSection(
+    integrations: IntegrationsState,
+    isConnecting: Boolean,
+    onConnect: () -> Unit,
+    onRetry: () -> Unit,
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxWidth()
@@ -269,54 +227,62 @@ fun SettingsIntegrationSection(userEmail: String?) {
                     )
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-//                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(11.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Google Calendar",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Badge(
-                                text = "Active",
-                                textColor = Color(0xFF1DAF61),
-                                backgroundColor = Color(0x291DAF61)
-                            )
-                        }
+                when (integrations) {
+                    IntegrationsState.Loading -> Box(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+
+                    IntegrationsState.Failed -> Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Text(
-                            text = "2 calendars",
+                            text = "Couldn't load your calendars.",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        IntegrationButton(
+                            text = "Try again",
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            onClick = onRetry,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-//
-//                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-//                        IntegrationButton(
-//                            text = "Sync now",
-//                            textColor = Color(0xFF1DAF61),
-//                            modifier = Modifier.weight(1f)
-//                        )
-//                        IntegrationButton(
-//                            text = "Disconnect",
-//                            textColor = MaterialTheme.colorScheme.error,
-//                            modifier = Modifier.weight(1f)
-//                        )
-//                    }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    SubCalendarRow(title = "Holidays in India", badgeColor = Color(0xFF1DAF61), badges = listOf("Read-only"), checked = false)
-                    SubCalendarRow(title = userEmail ?: "Not signed in", badgeColor = Color(0xFF9FE1E7), badges = listOf("Primary", "Read-only"), checked = true)
+                    is IntegrationsState.Loaded -> {
+                        if (integrations.connections.isEmpty()) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "No calendars connected yet.",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                IntegrationButton(
+                                    text = if (isConnecting) "Connecting…" else "Connect Google Calendar",
+                                    textColor = MaterialTheme.colorScheme.onSurface,
+                                    onClick = onConnect,
+                                    enabled = !isConnecting,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        integrations.connections.forEachIndexed { index, connection ->
+                            if (index > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                            ConnectionCard(
+                                connection = connection,
+                                isConnecting = isConnecting,
+                                onReconnect = onConnect,
+                            )
+                        }
+                    }
                 }
 
 //                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -334,7 +300,108 @@ fun SettingsIntegrationSection(userEmail: String?) {
 }
 
 @Composable
-fun SubCalendarRow(title: String, badgeColor: Color, badges: List<String>, checked: Boolean) {
+private fun ConnectionCard(
+    connection: CalendarConnection,
+    isConnecting: Boolean,
+    onReconnect: () -> Unit,
+) {
+    val calendars = connection.listedCalendars
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+//                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(11.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Google Calendar",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (connection.needsReconnect) {
+                    Badge(
+                        text = "Needs reconnecting",
+                        textColor = MaterialTheme.colorScheme.error,
+                        backgroundColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                    )
+                } else {
+                    Badge(
+                        text = "Active",
+                        textColor = ActiveGreen,
+                        backgroundColor = ActiveGreen.copy(alpha = 0.16f)
+                    )
+                }
+            }
+            Text(
+                text = connection.email,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${calendarCountLabel(calendars.size)} · ${syncedLabel(connection.lastSyncedAt)}",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+//
+//                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+//                        IntegrationButton(
+//                            text = "Sync now",
+//                            textColor = Color(0xFF1DAF61),
+//                            modifier = Modifier.weight(1f)
+//                        )
+//                        IntegrationButton(
+//                            text = "Disconnect",
+//                            textColor = MaterialTheme.colorScheme.error,
+//                            modifier = Modifier.weight(1f)
+//                        )
+//                    }
+
+        if (connection.needsReconnect) {
+            IntegrationButton(
+                text = if (isConnecting) "Connecting…" else "Reconnect",
+                textColor = MaterialTheme.colorScheme.onSurface,
+                onClick = onReconnect,
+                enabled = !isConnecting,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (calendars.isNotEmpty()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            calendars.forEach { calendar -> SubCalendarRow(calendar = calendar) }
+        }
+    }
+}
+
+private fun calendarCountLabel(count: Int) = if (count == 1) "1 calendar" else "$count calendars"
+
+private fun syncedLabel(lastSyncedAt: Instant?): String {
+    if (lastSyncedAt == null) return "Not synced yet"
+    val relative = DateUtils.getRelativeTimeSpanString(
+        lastSyncedAt.toEpochMilli(),
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS
+    )
+    return "Synced $relative"
+}
+
+@Composable
+fun SubCalendarRow(calendar: ConnectedCalendar) {
+    val badgeColor = parseCalendarColor(calendar.colorHex) ?: MaterialTheme.colorScheme.primary
+    val badges = buildList {
+        if (calendar.isPrimary) add("Primary")
+        if (!calendar.isWritable) add("Read-only")
+    }
+    val checked = calendar.isVisible
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -346,10 +413,13 @@ fun SubCalendarRow(title: String, badgeColor: Color, badges: List<String>, check
         ) {
             Box(modifier = Modifier.size(10.dp).background(badgeColor, RoundedCornerShape(2.dp)))
             Text(
-                text = title,
+                text = calendar.name,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             badges.forEach { badgeText ->
                 val isPrimary = badgeText == "Primary"
@@ -366,33 +436,6 @@ fun SubCalendarRow(title: String, badgeColor: Color, badges: List<String>, check
 //            onCheckedChange = null,
 //            modifier = Modifier.scale(0.7f)
 //        )
-    }
-}
-
-@Composable
-fun IntegrationConnectRow(title: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(modifier = Modifier.size(20.dp).background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(4.dp)))
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        IntegrationButton(
-            text = "Connect",
-            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(100.dp)
-        )
     }
 }
 
@@ -419,12 +462,19 @@ fun Badge(
 }
 
 @Composable
-fun IntegrationButton(text: String, textColor: Color, modifier: Modifier = Modifier) {
+fun IntegrationButton(
+    text: String,
+    textColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     Box(
         modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
-            .clickable { }
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -432,7 +482,7 @@ fun IntegrationButton(text: String, textColor: Color, modifier: Modifier = Modif
             text = text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            color = textColor
+            color = if (enabled) textColor else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -440,5 +490,45 @@ fun IntegrationButton(text: String, textColor: Color, modifier: Modifier = Modif
 @Composable
 @Preview(showBackground = true)
 fun SettingsScreenPreview() {
-    SettingsScreen(uiState = SettingsUiState(userEmail = "user@example.com", themeMode = "System"), onThemeChange = {}, onBack = {}, onLogout = {})
+    SettingsScreen(
+        uiState = SettingsUiState(
+            themeMode = "System",
+            integrations = IntegrationsState.Loaded(
+                listOf(
+                    CalendarConnection(
+                        id = "preview",
+                        email = "user@example.com",
+                        status = CalendarConnectionStatus.ACTIVE,
+                        lastError = null,
+                        lastSyncedAt = Instant.now().minusSeconds(300),
+                        calendars = listOf(
+                            ConnectedCalendar(
+                                id = "primary",
+                                name = "user@example.com",
+                                colorHex = "#9FE1E7",
+                                accessRole = CalendarAccessRole.OWNER,
+                                isPrimary = true,
+                                isVisible = true,
+                                isDefault = true,
+                            ),
+                            ConnectedCalendar(
+                                id = "holidays",
+                                name = "Holidays",
+                                colorHex = "#1DAF61",
+                                accessRole = CalendarAccessRole.READER,
+                                isPrimary = false,
+                                isVisible = true,
+                                isDefault = false,
+                            ),
+                        ),
+                    )
+                )
+            ),
+        ),
+        onThemeChange = {},
+        onConnectGoogleCalendar = {},
+        onRetryIntegrations = {},
+        onBack = {},
+        onLogout = {},
+    )
 }

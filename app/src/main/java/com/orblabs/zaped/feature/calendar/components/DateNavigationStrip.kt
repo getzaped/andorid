@@ -61,6 +61,9 @@ fun generateDateItems(
         CalendarViewMode.DAYS_3 -> {
             (0L..2L).map { selectedDate.plusDays(it) }
         }
+        CalendarViewMode.DAYS_7 -> {
+            (0L..6L).map { selectedDate.plusDays(it) }
+        }
         CalendarViewMode.SCHEDULED -> emptyList()
     }
 

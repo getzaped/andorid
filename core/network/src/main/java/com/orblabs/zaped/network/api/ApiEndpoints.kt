@@ -12,4 +12,6 @@ object ApiEndpoints {
     const val DELETE_CALENDAR_EVENTS = "/v1/calendar/events"
     const val PATCH_CALENDAR_EVENTS = "/v1/calendar/events"
     const val GET_TODOS = "/v1/todos"
+    const val CALENDAR_CONNECTIONS = "/v1/calendar/connections"
+    const val CALENDAR_CONNECTIONS_COMPLETE = "/v1/calendar/connections/complete"
 }
