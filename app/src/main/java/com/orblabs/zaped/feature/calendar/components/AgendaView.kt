@@ -89,9 +89,6 @@ private const val RESPONSE_DECLINED = "DECLINED"
 private const val RESPONSE_TENTATIVE = "TENTATIVE"
 private const val RESPONSE_NEEDS_ACTION = "NEEDS_ACTION"
 
-/** Gaps of at least this many empty days get a "No events" marker. */
-private const val MIN_MARKED_GAP_DAYS = 2
-
 private val DateColumnWidth = 52.dp
 
 /** One line of the schedule; [key] is stable so the list can animate changes. */
@@ -111,11 +108,6 @@ private sealed interface ScheduleRow {
         override val date = day
     }
 
-    data class Gap(val from: LocalDate, val to: LocalDate) : ScheduleRow {
-        override val key = "gap_${from}_$to"
-        override val date = from
-    }
-
     data class End(val lastDay: LocalDate) : ScheduleRow {
         override val key = "end"
         override val date = lastDay
@@ -124,8 +116,8 @@ private sealed interface ScheduleRow {
 
 /**
  * The schedule: days with events from today to [endDate], each with its date in a sticky
- * left column. The next (or current) event today is highlighted, empty stretches are marked,
- * and the list ends with a note saying how far it reaches.
+ * left column. Only days with events are listed (plus today); the next (or current) event
+ * today is highlighted, and the list ends with a note saying how far it reaches.
  *
  * @param scrollToDate when [scrollRequest] changes, the list scrolls to this day.
  */
@@ -168,12 +160,8 @@ fun AgendaView(
 
     LaunchedEffect(scrollRequest) {
         val target = scrollToDate ?: return@LaunchedEffect
-        val index = rows.indexOfFirst { row ->
-            when (row) {
-                is ScheduleRow.Gap -> !row.to.isBefore(target)
-                else -> !row.date.isBefore(target)
-            }
-        }
+        // The picked day, or the next day that has events.
+        val index = rows.indexOfFirst { row -> !row.date.isBefore(target) }
         // Past the end of the schedule: show the "Showing events through …" note.
         state.animateScrollToItem(if (index >= 0) index else rows.lastIndex)
     }
@@ -199,7 +187,6 @@ fun AgendaView(
                         val itemModifier = Modifier.animateItem()
                         when (row) {
                             is ScheduleRow.Month -> MonthDivider(row.month, itemModifier)
-                            is ScheduleRow.Gap -> GapRow(row.from, row.to, itemModifier)
                             is ScheduleRow.End -> EndRow(row.lastDay, itemModifier)
                             is ScheduleRow.Day -> DayRow(
                                 day = row.day,
@@ -240,8 +227,8 @@ fun AgendaView(
 }
 
 /**
- * Today, every day with events, month dividers when the month changes, and markers for
- * runs of empty days, through [endDate].
+ * Today and every day with events through [endDate], with a month heading where a new
+ * month's first event appears.
  */
 private fun buildScheduleRows(
     eventsByDay: Map<LocalDate, List<CalendarEvent>>,
@@ -250,38 +237,21 @@ private fun buildScheduleRows(
 ): List<ScheduleRow> {
     val lastEventDay = eventsByDay.keys.maxOrNull()
     val lastDay: LocalDate = if (lastEventDay != null && lastEventDay.isAfter(endDate)) lastEventDay else endDate
+    // Today, then only days that have events: empty days and months aren't listed at all.
+    val days = (eventsByDay.filterValues { it.isNotEmpty() }.keys + today)
+        .filter { !it.isBefore(today) && !it.isAfter(lastDay) }
+        .sorted()
     val rows = mutableListOf<ScheduleRow>()
-    var gapStart: LocalDate? = null
     var month = YearMonth.from(today)
-
-    fun closeGap(through: LocalDate) {
-        val start = gapStart ?: return
-        val days = Duration.between(start.atStartOfDay(), through.plusDays(1).atStartOfDay()).toDays()
-        if (days >= MIN_MARKED_GAP_DAYS) rows += ScheduleRow.Gap(start, through)
-        gapStart = null
-    }
-
-    var day = today
-    while (!day.isAfter(lastDay)) {
+    for (day in days) {
         val dayMonth = YearMonth.from(day)
+        // A month heading only where that month's first event appears.
         if (dayMonth != month) {
-            closeGap(day.minusDays(1))
             rows += ScheduleRow.Month(dayMonth)
             month = dayMonth
         }
-        val events = eventsByDay[day].orEmpty()
-        if (day == today || events.isNotEmpty()) {
-            closeGap(day.minusDays(1))
-            rows += ScheduleRow.Day(
-                day,
-                events.sortedBy { it.startTime },
-            )
-        } else if (gapStart == null) {
-            gapStart = day
-        }
-        day = day.plusDays(1)
+        rows += ScheduleRow.Day(day, eventsByDay[day].orEmpty().sortedBy { it.startTime })
     }
-    closeGap(lastDay)
     rows += ScheduleRow.End(lastDay)
     return rows
 }
@@ -521,21 +491,6 @@ private fun MonthDivider(month: YearMonth, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun GapRow(from: LocalDate, to: LocalDate, modifier: Modifier = Modifier) {
-    val zapedColors = LocalZapedColors.current
-    val formatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d") }
-    Text(
-        text = "No events · ${from.format(formatter)} – ${to.format(formatter)}",
-        style = ZapedTypography.bodySmall,
-        color = zapedColors.textSoft400,
-        modifier = modifier
-            .fillMaxWidth()
-            // Line up with the event column.
-            .padding(start = 12.dp + DateColumnWidth + 12.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
     )
 }
 
