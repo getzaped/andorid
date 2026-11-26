@@ -25,6 +25,9 @@ interface TodoRepository {
     suspend fun deleteTodo(id: String): NetworkResult<Unit>
     suspend fun setCompleted(id: String, completed: Boolean): NetworkResult<Unit>
     suspend fun updateTodo(id: String, request: UpdateTodoRequest): NetworkResult<Task>
+
+    /** Forgets cached todos, e.g. on sign-out. */
+    fun clear()
 }
 
 class TodoRepositoryImpl(
@@ -146,6 +149,10 @@ class TodoRepositoryImpl(
                 result
             }
         }
+    }
+
+    override fun clear() {
+        _todos.value = emptyList()
     }
 
     private fun TodoDto.toDomainModel(): Task = Task(

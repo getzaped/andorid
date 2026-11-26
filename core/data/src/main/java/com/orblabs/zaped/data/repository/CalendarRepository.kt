@@ -23,6 +23,9 @@ interface CalendarRepository {
     suspend fun updateEvent(id: String, request: UpdateCalendarEventRequest): NetworkResult<CalendarEvent>
     suspend fun deleteEvent(id: String): NetworkResult<Unit>
     suspend fun respondToEvent(id: String, response: String): NetworkResult<CalendarEvent>
+
+    /** Forgets cached events, e.g. on sign-out. */
+    fun clear()
 }
 
 class CalendarRepositoryImpl(
@@ -116,6 +119,10 @@ class CalendarRepositoryImpl(
             }
             is NetworkResult.Error -> result
         }
+    }
+
+    override fun clear() {
+        _events.value = emptyList()
     }
 
     override suspend fun respondToEvent(id: String, response: String): NetworkResult<CalendarEvent> {

@@ -53,6 +53,7 @@ fun SignInScreen(
     onGoogleSignIn: (idToken: String) -> Unit,
     onNavigateToSignUp: () -> Unit,
     modifier: Modifier = Modifier,
+    onInputChanged: () -> Unit = {},
 ) {
     val zc = LocalZapedColors.current
     val context = LocalContext.current
@@ -92,16 +93,7 @@ fun SignInScreen(
             )
         }
 
-        val shownError = errorMessage ?: googleError
-        if (!shownError.isNullOrBlank()) {
-            Text(
-                text = shownError,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
+        AuthErrorText(message = errorMessage ?: googleError?.let(::formatUserFriendlyError))
 
         // Input Fields
         Column(
@@ -112,14 +104,22 @@ fun SignInScreen(
         ) {
             ZapedTextField(
                 value = email,
-                onValueChange = { email = it },
+                onValueChange = {
+                    email = it
+                    googleError = null
+                    onInputChanged()
+                },
                 label = "Email",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
             )
 
             ZapedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = {
+                    password = it
+                    googleError = null
+                    onInputChanged()
+                },
                 label = "Password",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
