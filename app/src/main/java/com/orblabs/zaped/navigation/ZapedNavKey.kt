@@ -17,6 +17,14 @@ sealed interface ZapedNavKey : NavKey {
     @Serializable
     data object Welcome : ZapedNavKey
 
+    /** Sign in screen (pre-auth). */
+    @Serializable
+    data object SignIn : ZapedNavKey
+
+    /** Sign up screen (pre-auth). */
+    @Serializable
+    data object SignUp : ZapedNavKey
+
     /** Signed-in shell — hosts the bottom bar and the tab back stack. */
     @Serializable
     data object Main : ZapedNavKey

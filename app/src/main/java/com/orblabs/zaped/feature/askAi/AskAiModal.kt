@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,16 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,21 +31,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.orblabs.zaped.components.ZapedAiChatBubbleBot
 import com.orblabs.zaped.components.ZapedAiChatBubbleMe
-import com.orblabs.zaped.components.ZapedBadge
+import com.orblabs.zaped.components.ZapedEventBlock
+import com.orblabs.zaped.components.ZapedEventState
+import com.orblabs.zaped.components.ZapedTaskRow
 import com.orblabs.zaped.theme.LocalZapedColors
-import com.orblabs.zaped.theme.RadiusButton
-import com.orblabs.zaped.theme.RadiusInput
-import com.orblabs.zaped.theme.RadiusCard
 import com.orblabs.zaped.theme.ZapedTypography
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AskAiModal(onDismiss: () -> Unit) {
+fun AskAiModal(
+    onDismiss: () -> Unit,
+    viewModel: AskAiViewModel = hiltViewModel(),
+) {
     val zc = LocalZapedColors.current
-    var selectedBlock by remember { mutableStateOf(0) }
+    val uiState by viewModel.uiState.collectAsState()
+
+    val suggestions = listOf(
+        "Prioritize my tasks for today",
+        "How does my day look?",
+        "Add task Buy groceries tomorrow",
+        "Add event Team Meeting today 3 PM",
+    )
+
+    var composerText by remember { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -53,292 +67,218 @@ fun AskAiModal(onDismiss: () -> Unit) {
         contentColor = zc.textStrong950,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // User message (me)
+            // Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ZapedAiChatBubbleMe(text = "Find 2 hours for the pitch deck")
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Processing steps
-            Column(modifier = Modifier.padding(start = 12.dp)) {
-                AiStep(text = "Read 24 events this week")
-                Spacer(modifier = Modifier.height(8.dp))
-                AiStep(text = "Due Fri 13 · P1")
-                Spacer(modifier = Modifier.height(8.dp))
-                AiStep(text = "Ranked free blocks ≥ 2h")
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Options
-            Column {
-                AiOption(
-                    title = "Today · 14:00 – 16:00",
-                    subtitle = "Longest free block",
-                    badge = "Best",
-                    selected = selectedBlock == 0,
-                    onClick = { selectedBlock = 0 }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                AiOption(
-                    title = "Fri · 12:00 – 14:00",
-                    subtitle = "Tight before demo day",
-                    badge = null,
-                    selected = selectedBlock == 1,
-                    onClick = { selectedBlock = 1 }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // CTA Button
-            Button(
-                onClick = { onDismiss() },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(RadiusButton),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = zc.bgStrong950,
-                    contentColor = zc.textWhite0
-                )
-            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(zc.aiBase),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "✧",
+                        color = Color.White,
+                        style = ZapedTypography.labelSmall
+                    )
+                }
                 Text(
-                    text = "Block it",
-                    style = ZapedTypography.titleSmall,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    text = "Ask Zaped",
+                    style = TextStyle(
+                        fontFamily = ZapedTypography.titleMedium.fontFamily,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        letterSpacing = (-0.27).sp
+                    ),
+                    color = zc.textStrong950
                 )
-            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.weight(1f))
 
-            // Composer
-            AiComposer()
-        }
-    }
-}
-
-@Composable
-private fun AiStep(text: String) {
-    val zc = LocalZapedColors.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        CheckCircleIcon(
-            modifier = Modifier.size(16.dp),
-            color = zc.aiBase
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = ZapedTypography.bodyMedium,
-            color = zc.textSub600
-        )
-    }
-}
-
-@Composable
-private fun CheckCircleIcon(modifier: Modifier = Modifier, color: Color) {
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(color),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 1.5.dp.toPx()
-            val startX = size.width * 0.28f
-            val startY = size.height * 0.5f
-            val midX = size.width * 0.44f
-            val midY = size.height * 0.68f
-            val endX = size.width * 0.72f
-            val endY = size.height * 0.35f
-            
-            drawLine(
-                color = Color.White,
-                start = androidx.compose.ui.geometry.Offset(startX, startY),
-                end = androidx.compose.ui.geometry.Offset(midX, midY),
-                strokeWidth = strokeWidth,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-            drawLine(
-                color = Color.White,
-                start = androidx.compose.ui.geometry.Offset(midX, midY),
-                end = androidx.compose.ui.geometry.Offset(endX, endY),
-                strokeWidth = strokeWidth,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-        }
-    }
-}
-
-@Composable
-private fun AiOption(
-    title: String,
-    subtitle: String,
-    badge: String?,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val zc = LocalZapedColors.current
-
-    val bgColor = if (selected) zc.bgWeak50 else Color.Transparent
-    val borderColor = if (selected) zc.strokeStrong950 else zc.strokeSoft200
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(RadiusCard))
-            .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(RadiusCard))
-            .clickable { onClick() }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Radio button
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(CircleShape)
-                .border(
-                    width = if (selected) 5.dp else 1.5.dp,
-                    color = if (selected) zc.textStrong950 else zc.strokeSub300,
-                    shape = CircleShape
-                )
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Text
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = ZapedTypography.titleMedium,
-                color = zc.textStrong950
-            )
-            Text(
-                text = subtitle,
-                style = ZapedTypography.bodyMedium,
-                color = zc.textSub600
-            )
-        }
-
-        // Badge
-        if (badge != null) {
-            ZapedBadge(
-                text = badge,
-                containerColor = zc.aiBase,
-                contentColor = zc.textWhite0
-            )
-        }
-    }
-}
-
-@Composable
-private fun AiComposer(modifier: Modifier = Modifier) {
-    val zc = LocalZapedColors.current
-    var text by remember { mutableStateOf("") }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(RadiusInput))
-            .border(1.dp, zc.strokeSoft200, RoundedCornerShape(RadiusInput))
-            .background(zc.bgWhite0)
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Sparkle icon
-        Text(
-            text = "✧",
-            color = zc.aiBase,
-            style = ZapedTypography.titleMedium
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.weight(1f),
-            textStyle = ZapedTypography.bodyMedium.copy(color = zc.textStrong950),
-            cursorBrush = SolidColor(zc.textStrong950),
-            decorationBox = { innerTextField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) {
-                        Text(
-                            text = "Ask a follow-up…",
-                            style = ZapedTypography.bodyMedium,
-                            color = zc.textSub600
-                        )
-                    }
-                    innerTextField()
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(zc.bgWeak50)
+                        .clickable {
+                            viewModel.cancelAndReset()
+                            onDismiss()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "×",
+                        color = zc.textSub600,
+                        style = ZapedTypography.titleMedium
+                    )
                 }
             }
-        )
 
-        // Voice button (btn-lighter)
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(RadiusButton))
-                .background(zc.bgWeak50)
-                .clickable { },
-            contentAlignment = Alignment.Center
-        ) {
-            MicIcon(
-                modifier = Modifier.size(16.dp),
-                color = zc.textStrong950
-            )
+            // Chat Messages / Welcome Content
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 20.dp)
+            ) {
+                if (uiState.messages.isEmpty()) {
+                    Column(
+                        modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "How can I ease your day?",
+                            style = TextStyle(
+                                fontFamily = ZapedTypography.titleMedium.fontFamily,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                fontSize = 32.sp,
+                                lineHeight = 40.sp,
+                                letterSpacing = (-0.16).sp
+                            ),
+                            color = zc.textStrong950
+                        )
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            suggestions.forEach { suggestion ->
+                                SuggestionChip(
+                                    text = suggestion,
+                                    onClick = {
+                                        composerText = ""
+                                        viewModel.sendMessage(suggestion)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(uiState.messages) { message ->
+                            when (message.sender) {
+                                MessageSender.USER -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        ZapedAiChatBubbleMe(text = message.text)
+                                    }
+                                }
+                                MessageSender.AI -> {
+                                    ZapedAiChatBubbleBot(
+                                        content = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                if (message.text.isNotBlank()) {
+                                                    Text(
+                                                        text = message.text,
+                                                        style = ZapedTypography.bodyMedium,
+                                                        color = zc.textStrong950
+                                                    )
+                                                } else if (message.isStreaming) {
+                                                    Text(
+                                                        text = "Thinking...",
+                                                        style = ZapedTypography.bodyMedium,
+                                                        color = zc.textSoft400
+                                                    )
+                                                }
+
+                                                // Render AI-to-UI components cleanly
+                                                message.renderableUis.forEach { ui ->
+                                                    when (ui) {
+                                                        is RenderableUi.TaskCard -> {
+                                                            var checked by remember { mutableStateOf(false) }
+                                                            ZapedTaskRow(
+                                                                title = ui.title,
+                                                                checked = checked,
+                                                                onCheckedChange = { checked = it }
+                                                            )
+                                                        }
+                                                        is RenderableUi.EventCard -> {
+                                                            ZapedEventBlock(
+                                                                title = ui.title,
+                                                                timeRange = ui.timeRange,
+                                                                categoryColor = zc.categories.work,
+                                                                state = ZapedEventState.DEFAULT
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Input Composer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                AiHabitInput(
+                    query = composerText,
+                    onQueryChange = { composerText = it },
+                    onGenerate = {
+                        val text = composerText
+                        if (text.isNotBlank()) {
+                            composerText = ""
+                            viewModel.sendMessage(text)
+                        }
+                    },
+                    onClear = { composerText = "" },
+                    isGenerating = uiState.isLoading,
+                    canGenerate = composerText.isNotBlank() && !uiState.isLoading,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MicIcon(modifier: Modifier = Modifier, color: Color) {
-    androidx.compose.foundation.Canvas(modifier = modifier) {
-        val strokeWidth = 1.5.dp.toPx()
+private fun SuggestionChip(text: String, onClick: () -> Unit) {
+    val zc = LocalZapedColors.current
 
-        // Mic body
-        val capsuleWidth = size.width * 0.35f
-        val capsuleHeight = size.height * 0.55f
-        val capsuleLeft = (size.width - capsuleWidth) / 2f
-        val capsuleTop = size.height * 0.1f
-
-        drawRoundRect(
-            color = color,
-            topLeft = androidx.compose.ui.geometry.Offset(capsuleLeft, capsuleTop),
-            size = androidx.compose.ui.geometry.Size(capsuleWidth, capsuleHeight),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(capsuleWidth / 2, capsuleWidth / 2),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
-        )
-
-        // Mic stand curve
-        val curveLeft = size.width * 0.15f
-        val curveTop = size.height * 0.4f
-        val curveWidth = size.width * 0.7f
-        val curveHeight = size.height * 0.4f
-
-        drawArc(
-            color = color,
-            startAngle = 0f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = androidx.compose.ui.geometry.Offset(curveLeft, curveTop),
-            size = androidx.compose.ui.geometry.Size(curveWidth, curveHeight),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth)
-        )
-
-        // Mic bottom stand
-        drawLine(
-            color = color,
-            start = androidx.compose.ui.geometry.Offset(size.width / 2f, curveTop + curveHeight),
-            end = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.9f),
-            strokeWidth = strokeWidth
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(zc.bgWhite0)
+            .border(1.dp, zc.strokeSoft200, RoundedCornerShape(999.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp)
+            .height(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = ZapedTypography.bodyMedium.fontFamily,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                letterSpacing = (-0.084).sp
+            ),
+            color = zc.textSub600
         )
     }
 }

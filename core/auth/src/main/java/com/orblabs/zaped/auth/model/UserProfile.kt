@@ -5,7 +5,7 @@ package com.orblabs.zaped.auth.model
 data class UserProfile(
     val id: String,
     val email: String,
-    val name: String? = null,
+    val name: String,
     val photoUrl: String? = null,
 )
 

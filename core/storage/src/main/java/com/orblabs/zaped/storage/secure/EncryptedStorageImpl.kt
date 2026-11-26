@@ -16,17 +16,8 @@ class EncryptedStorageImpl @Inject constructor(
         saveString(KEY_AUTH_TOKEN, token)
     }
 
-    override fun getRefreshToken(): String? {
-        return getString(KEY_REFRESH_TOKEN)
-    }
-
-    override fun saveRefreshToken(token: String) {
-        saveString(KEY_REFRESH_TOKEN, token)
-    }
-
     override fun clearTokens() {
         remove(KEY_AUTH_TOKEN)
-        remove(KEY_REFRESH_TOKEN)
     }
 
     override fun getString(key: String, defaultValue: String?): String? {
@@ -34,19 +25,18 @@ class EncryptedStorageImpl @Inject constructor(
     }
 
     override fun saveString(key: String, value: String) {
-        sharedPreferences.edit { putString(key, value) }
+        sharedPreferences.edit(commit = true) { putString(key, value) }
     }
 
     override fun remove(key: String) {
-        sharedPreferences.edit { remove(key) }
+        sharedPreferences.edit(commit = true) { remove(key) }
     }
 
     override fun clearAll() {
-        sharedPreferences.edit { clear() }
+        sharedPreferences.edit(commit = true) { clear() }
     }
 
     companion object {
         private const val KEY_AUTH_TOKEN = "secure_auth_token"
-        private const val KEY_REFRESH_TOKEN = "secure_refresh_token"
     }
 }

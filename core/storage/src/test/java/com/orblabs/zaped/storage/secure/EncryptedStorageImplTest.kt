@@ -24,19 +24,11 @@ class EncryptedStorageImplTest {
     }
 
     @Test
-    fun saveAndGetRefreshToken() {
-        secureStorage.saveRefreshToken("refresh_token_456")
-        assertEquals("refresh_token_456", secureStorage.getRefreshToken())
-    }
-
-    @Test
-    fun clearTokens_removesAuthAndRefreshToken() {
+    fun clearTokens_removesAuthToken() {
         secureStorage.saveAuthToken("token_1")
-        secureStorage.saveRefreshToken("token_2")
         secureStorage.clearTokens()
 
         assertNull(secureStorage.getAuthToken())
-        assertNull(secureStorage.getRefreshToken())
     }
 
     @Test

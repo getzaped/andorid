@@ -30,6 +30,8 @@ class KtorClientFactory @Inject constructor(
         baseUrl: String? = null,
     ): HttpClient {
         return HttpClient(engine) {
+            expectSuccess = true
+
             install(ContentNegotiation) {
                 json(json)
             }
@@ -37,31 +39,26 @@ class KtorClientFactory @Inject constructor(
             install(Logging) {
                 logger = Logger.DEFAULT
                 level = LogLevel.BODY
+                sanitizeHeader { header -> header == HttpHeaders.Authorization }
             }
 
             install(Auth) {
                 bearer {
+                    sendWithoutRequest { true }
                     loadTokens {
                         val token = secureStorage.getAuthToken()
-                        val refreshToken = secureStorage.getRefreshToken()
                         if (!token.isNullOrBlank()) {
-                            BearerTokens(token, refreshToken ?: "")
+                            BearerTokens(token, "")
                         } else {
                             null
                         }
                     }
 
                     refreshTokens {
-                        val refreshToken = secureStorage.getRefreshToken()
-                        if (refreshToken.isNullOrBlank()) {
-                            secureStorage.clearTokens()
-                            return@refreshTokens null
-                        }
-
-                        val newToken = secureStorage.getAuthToken()
-                        val newRefreshToken = secureStorage.getRefreshToken()
-                        if (!newToken.isNullOrBlank()) {
-                            BearerTokens(newToken, newRefreshToken ?: "")
+                        val currentToken = secureStorage.getAuthToken()
+                        val sentToken = oldTokens?.accessToken
+                        if (!currentToken.isNullOrBlank() && currentToken != sentToken) {
+                            BearerTokens(currentToken, "")
                         } else {
                             secureStorage.clearTokens()
                             null

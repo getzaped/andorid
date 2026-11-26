@@ -1,8 +1,11 @@
 package com.orblabs.zaped.feature.tasks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,50 +14,71 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.draw.clip
-import com.orblabs.zaped.theme.RadiusButton
-import com.orblabs.zaped.components.ZapedButtonPrimary
-import com.orblabs.zaped.components.ZapedButtonStroke
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.orblabs.zaped.R
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orblabs.zaped.components.ZapedButtonLighter
+import com.orblabs.zaped.components.ZapedButtonPrimary
+import com.orblabs.zaped.components.ZapedButtonStroke
 import com.orblabs.zaped.components.ZapedTopBar
-import com.orblabs.zaped.components.ZapedTaskRow
 import com.orblabs.zaped.theme.LocalZapedColors
+import com.orblabs.zaped.theme.RadiusButton
+import com.orblabs.zaped.theme.ZapedTheme
 import com.orblabs.zaped.theme.ZapedTypography
+import com.orblabs.zaped.theme.zapedShadow
 
-// --- Placeholder Icons ---
+// --- Icons ---
+
 private inline fun placeholderIcon(
     name: String,
     block: ImageVector.Builder.() -> Unit,
@@ -66,239 +90,281 @@ private inline fun placeholderIcon(
     viewportHeight = 24f,
 ).apply(block).build()
 
+private val PlusIcon = placeholderIcon("Plus") {
+    path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round,
+    ) {
+        moveTo(12f, 4.5f)
+        lineTo(12f, 19.5f)
+        moveTo(4.5f, 12f)
+        lineTo(19.5f, 12f)
+    }
+}
+
 private val FlagIcon = placeholderIcon("Flag") {
     path(fill = SolidColor(Color.Black)) {
-        moveTo(14.4f, 6f); lineTo(14f, 4f); lineTo(5f, 4f); lineTo(5f, 21f); lineTo(7f, 21f); lineTo(7f, 14f)
-        lineTo(12.6f, 14f); lineTo(13f, 16f); lineTo(20f, 16f); lineTo(20f, 6f); close()
+        moveTo(5f, 2f)
+        lineTo(20f, 2f)
+        lineTo(17.5f, 9f)
+        lineTo(20f, 16f)
+        lineTo(6.5f, 16f)
+        lineTo(6.5f, 21f)
+        lineTo(5f, 21f)
+        close()
     }
 }
 
-private val ScheduleIcon = placeholderIcon("Schedule") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(12f, 2f); arcTo(10f, 10f, 0f, false, false, 2f, 12f); arcTo(10f, 10f, 0f, false, false, 12f, 22f)
-        arcTo(10f, 10f, 0f, false, false, 22f, 12f); arcTo(10f, 10f, 0f, false, false, 12f, 2f); close()
-        moveTo(12f, 20f); arcTo(8f, 8f, 0f, false, true, 4f, 12f); arcTo(8f, 8f, 0f, false, true, 12f, 4f)
-        arcTo(8f, 8f, 0f, false, true, 20f, 12f); arcTo(8f, 8f, 0f, false, true, 12f, 20f); close()
-        moveTo(12.5f, 7f); lineTo(11f, 7f); lineTo(11f, 13f); lineTo(16.2f, 16.2f); lineTo(17f, 15f); lineTo(12.5f, 12.2f); close()
+private val CalendarIcon = placeholderIcon("Calendar") {
+    path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.6f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ) {
+        moveTo(6f, 5f)
+        lineTo(18f, 5f)
+        quadTo(20f, 5f, 20f, 7f)
+        lineTo(20f, 20f)
+        quadTo(20f, 22f, 18f, 22f)
+        lineTo(6f, 22f)
+        quadTo(4f, 22f, 4f, 20f)
+        lineTo(4f, 7f)
+        quadTo(4f, 5f, 6f, 5f)
+        close()
+        moveTo(4f, 10f)
+        lineTo(20f, 10f)
+        moveTo(8f, 3f)
+        lineTo(8f, 7f)
+        moveTo(16f, 3f)
+        lineTo(16f, 7f)
     }
 }
 
-private val DateRangeIcon = placeholderIcon("DateRange") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(9f, 11f); lineTo(7f, 11f); lineTo(7f, 13f); lineTo(9f, 13f); close()
-        moveTo(13f, 11f); lineTo(11f, 11f); lineTo(11f, 13f); lineTo(13f, 13f); close()
-        moveTo(17f, 11f); lineTo(15f, 11f); lineTo(15f, 13f); lineTo(17f, 13f); close()
-        moveTo(19f, 4f); lineTo(18f, 4f); lineTo(18f, 2f); lineTo(16f, 2f); lineTo(16f, 4f); lineTo(8f, 4f)
-        lineTo(8f, 2f); lineTo(6f, 2f); lineTo(6f, 4f); lineTo(5f, 4f); arcTo(2f, 2f, 0f, false, false, 3f, 6f)
-        lineTo(3f, 20f); arcTo(2f, 2f, 0f, false, false, 5f, 22f); lineTo(19f, 22f)
-        arcTo(2f, 2f, 0f, false, false, 21f, 20f); lineTo(21f, 6f); arcTo(2f, 2f, 0f, false, false, 19f, 4f); close()
-        moveTo(19f, 20f); lineTo(5f, 20f); lineTo(5f, 9f); lineTo(19f, 9f); close()
+private val ClockIcon = placeholderIcon("Clock") {
+    path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.6f,
+        strokeLineCap = StrokeCap.Round,
+    ) {
+        moveTo(12f, 3f)
+        arcTo(9f, 9f, 0f, false, true, 12f, 21f)
+        arcTo(9f, 9f, 0f, false, true, 12f, 3f)
+        moveTo(12f, 7f)
+        lineTo(12f, 12.5f)
+        lineTo(16f, 14.5f)
     }
 }
 
-private val PRHubIcon = placeholderIcon("PRHub") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(18f, 15f); arcTo(3f, 3f, 0f, false, false, 15f, 18f); arcTo(3f, 3f, 0f, false, false, 18f, 21f)
-        arcTo(3f, 3f, 0f, false, false, 21f, 18f); arcTo(3f, 3f, 0f, false, false, 18f, 15f); close()
-        moveTo(6f, 3f); arcTo(3f, 3f, 0f, false, false, 3f, 6f); arcTo(3f, 3f, 0f, false, false, 6f, 9f)
-        arcTo(3f, 3f, 0f, false, false, 9f, 6f); arcTo(3f, 3f, 0f, false, false, 6f, 3f); close()
-        moveTo(6f, 15f); arcTo(3f, 3f, 0f, false, false, 3f, 18f); arcTo(3f, 3f, 0f, false, false, 6f, 21f)
-        arcTo(3f, 3f, 0f, false, false, 9f, 18f); arcTo(3f, 3f, 0f, false, false, 6f, 15f); close()
-        moveTo(7f, 9f); lineTo(7f, 15f); lineTo(5f, 15f); lineTo(5f, 9f); close()
-        moveTo(16f, 15f); lineTo(16f, 11f); arcTo(4f, 4f, 0f, false, false, 12f, 7f); lineTo(9f, 7f)
-        lineTo(9f, 5f); lineTo(12f, 5f); arcTo(6f, 6f, 0f, false, true, 18f, 11f); lineTo(18f, 15f); close()
+private val SunriseIcon = placeholderIcon("Sunrise") {
+    path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.7f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ) {
+        moveTo(3.5f, 20f)
+        lineTo(20.5f, 20f)
+        moveTo(9f, 17f)
+        arcTo(3f, 3f, 0f, false, true, 15f, 17f)
+        moveTo(4f, 17f)
+        lineTo(5.75f, 17f)
+        moveTo(18.25f, 17f)
+        lineTo(20f, 17f)
+        moveTo(6.5f, 14.5f)
+        lineTo(5.25f, 13.25f)
+        moveTo(17.5f, 14.5f)
+        lineTo(18.75f, 13.25f)
+        moveTo(12f, 8f)
+        lineTo(12f, 3.5f)
+        moveTo(9.5f, 6f)
+        lineTo(12f, 3.5f)
+        lineTo(14.5f, 6f)
     }
 }
 
-private val RepeatIcon = placeholderIcon("Repeat") {
+private val CheckIcon = placeholderIcon("Check") {
     path(fill = SolidColor(Color.Black)) {
-        moveTo(7f, 7f); lineTo(15f, 7f); lineTo(15f, 10f); lineTo(19f, 6f); lineTo(15f, 2f); lineTo(15f, 5f)
-        lineTo(5f, 5f); lineTo(5f, 11f); lineTo(7f, 11f); close()
-        moveTo(17f, 17f); lineTo(9f, 17f); lineTo(9f, 14f); lineTo(5f, 18f); lineTo(9f, 22f); lineTo(9f, 19f)
-        lineTo(19f, 19f); lineTo(19f, 13f); lineTo(17f, 13f); close()
-    }
-}
-
-private val AddIcon = placeholderIcon("Add") {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(19f, 13f); lineTo(13f, 13f); lineTo(13f, 19f); lineTo(11f, 19f); lineTo(11f, 13f)
-        lineTo(5f, 13f); lineTo(5f, 11f); lineTo(11f, 11f); lineTo(11f, 5f); lineTo(13f, 5f)
-        lineTo(13f, 11f); lineTo(19f, 11f); lineTo(19f, 13f); close()
+        moveTo(9f, 16.2f)
+        lineTo(4.8f, 12f)
+        lineTo(3.4f, 13.4f)
+        lineTo(9f, 19f)
+        lineTo(20.6f, 7.4f)
+        lineTo(19.2f, 6f)
+        close()
     }
 }
 
 // --- Data Models ---
 
+internal enum class TaskGroupKind {
+    OVERDUE,
+    TODAY,
+    TOMORROW,
+    LATER,
+}
+
 data class TaskItem(
-    val id: Int,
+    val id: String,
     val title: String,
     val isCompleted: Boolean,
-    val timeText: String,
-    val timeIcon: ImageVector,
-    val priorityText: String,
-    val priorityIcon: ImageVector = FlagIcon,
-    val overdue: Boolean = false,
-    val isUnscheduled: Boolean = false,
+    val dateText: String,
+    val timeText: String?,
+    val priority: Int,
+    val isOverdue: Boolean,
 )
 
-data class TaskGroup(
+internal data class TaskGroup(
+    val kind: TaskGroupKind,
     val title: String,
     val isOverdue: Boolean,
-    val tasks: List<TaskItem>
+    val tasks: List<TaskItem>,
 )
+
+private enum class TaskFilter(
+    val label: String,
+    val icon: ImageVector?,
+) {
+    ALL("All", null),
+    TODAY("Today", SunriseIcon),
+    OVERDUE("Overdue", ClockIcon),
+}
 
 // --- Screen ---
 
 @Composable
-fun TasksScreen(modifier: Modifier = Modifier) {
-    val zapedColors = LocalZapedColors.current
+fun TasksScreen(
+    modifier: Modifier = Modifier,
+    viewModel: TasksViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    TasksContent(
+        taskGroups = uiState.taskGroups,
+        onTaskCheckedChange = viewModel::toggleTaskCompletion,
+        onSaveTask = viewModel::addTask,
+        onDeleteTask = viewModel::deleteTask,
+        modifier = modifier,
+    )
+}
 
-    // Dummy data matching the HTML structure without categories
-    var showAddSheet by remember { mutableStateOf(false) }
-    var taskGroups by remember {
-        mutableStateOf(
-            listOf(
-                TaskGroup(
-                    title = "Overdue",
-                    isOverdue = true,
-                    tasks = listOf(
-                        TaskItem(
-                            id = 1,
-                            title = "Send invoice to Northwind",
-                            isCompleted = false,
-                            timeText = "Yesterday",
-                            timeIcon = DateRangeIcon,
-                            priorityText = "P1",
-                            overdue = true
-                        )
-                    )
-                ),
-                TaskGroup(
-                    title = "Today",
-                    isOverdue = false,
-                    tasks = listOf(
-                        TaskItem(
-                            id = 2,
-                            title = "Prep slides for design crit",
-                            isCompleted = true,
-                            timeText = "10:00",
-                            timeIcon = ScheduleIcon,
-                            priorityText = "P2"
-                        ),
-                        TaskItem(
-                            id = 3,
-                            title = "Draft pitch deck",
-                            isCompleted = false,
-                            timeText = "~2h · unscheduled",
-                            timeIcon = ScheduleIcon,
-                            priorityText = "P1",
-                            isUnscheduled = true
-                        ),
-                        TaskItem(
-                            id = 4,
-                            title = "Review Priya's PR #482",
-                            isCompleted = false,
-                            timeText = "GitHub",
-                            timeIcon = PRHubIcon,
-                            priorityText = "P2"
-                        ),
-                        TaskItem(
-                            id = 5,
-                            title = "Book flights to Lisbon",
-                            isCompleted = false,
-                            timeText = "Before Fri",
-                            timeIcon = RepeatIcon,
-                            priorityText = "P3"
-                        )
-                    )
-                ),
-                TaskGroup(
-                    title = "Tomorrow",
-                    isOverdue = false,
-                    tasks = listOf() // 2 items in HTML, leaving empty to just show group header
-                ),
-                TaskGroup(
-                    title = "Unassigned",
-                    isOverdue = false,
-                    tasks = listOf()
-                )
-            )
-        )
+@Composable
+private fun TasksContent(
+    taskGroups: List<TaskGroup>,
+    onTaskCheckedChange: (taskId: String, isChecked: Boolean) -> Unit,
+    onSaveTask: (title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) -> Unit,
+    onDeleteTask: (taskId: String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedFilter by rememberSaveable { mutableStateOf(TaskFilter.ALL) }
+
+    val allTasks = taskGroups.flatMap { group -> group.tasks }
+    val openCount = allTasks.count { !it.isCompleted }
+    val overdueCount = allTasks.count { it.isOverdue && !it.isCompleted }
+    val subtitleText = when {
+        openCount == 0 -> "No open tasks"
+        overdueCount > 0 -> "$openCount open · $overdueCount overdue"
+        else -> "$openCount open"
+    }
+
+    val visibleTasks = remember(taskGroups, selectedFilter) {
+        when (selectedFilter) {
+            TaskFilter.ALL -> taskGroups.flatMap { group -> group.tasks }
+            TaskFilter.TODAY -> taskGroups
+                .firstOrNull { group -> group.kind == TaskGroupKind.TODAY }
+                ?.tasks
+                .orEmpty()
+            TaskFilter.OVERDUE -> taskGroups
+                .firstOrNull { group -> group.kind == TaskGroupKind.OVERDUE }
+                ?.tasks
+                .orEmpty()
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(zapedColors.bgWhite0)
+            .background(zapedColors.bgWhite0),
     ) {
-        // Header (Title and Subtitle)
         ZapedTopBar(
             title = "Tasks",
-            subtitle = "5 open · 1 overdue"
+            subtitle = subtitleText,
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 4.dp),
         ) {
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(
-                    imageVector = AddIcon,
-                    contentDescription = "Add Task",
-                    tint = zapedColors.textStrong950
-                )
-            }
+            AddTaskButton(onClick = { showAddSheet = true })
         }
 
-        // Task List
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            taskGroups.forEach { group ->
-                // Group Header
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = group.title,
-                            style = ZapedTypography.titleSmall,
-                            color = if (group.isOverdue) zapedColors.textSub600 else zapedColors.textSub600 // Can adjust style if needed
-                        )
-                        val count = if (group.title == "Tomorrow") "2" else group.tasks.size.toString()
-                        Text(
-                            text = count,
-                            style = ZapedTypography.bodySmall,
-                            color = zapedColors.textSub600
-                        )
-                    }
-                }
+        TaskFilterRow(
+            selectedFilter = selectedFilter,
+            onFilterSelected = { selectedFilter = it },
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+        )
 
-                // Group Tasks
-                items(group.tasks) { task ->
-                    ZapedTaskRow(
-                        title = task.title,
-                        checked = task.isCompleted,
-                        onCheckedChange = { isChecked ->
-                            // Simple local toggle logic
-                            taskGroups = taskGroups.map { g ->
-                                g.copy(tasks = g.tasks.map { t ->
-                                    if (t.id == task.id) t.copy(isCompleted = isChecked) else t
-                                })
+        if (visibleTasks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyTasksState(
+                    filter = selectedFilter,
+                    onAddTask = { showAddSheet = true },
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 100.dp),
+            ) {
+                items(visibleTasks, key = { task -> task.id }) { task ->
+                    var hasDeleted by remember { mutableStateOf(false) }
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.StartToEnd && !hasDeleted) {
+                                hasDeleted = true
+                                onDeleteTask(task.id)
+                                true
+                            } else {
+                                false
                             }
                         },
-                        metaContent = {
-                            TaskMetadataRow(task = task)
-                        }
+                    )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            val zapedColors = LocalZapedColors.current
+                            val isDeleting = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                            val color = if (isDeleting) zapedColors.priorityHigh else zapedColors.bgWhite0
+                            val textColor = if (isDeleting) zapedColors.textOnAccent else zapedColors.bgWhite0
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(color)
+                                    .padding(horizontal = 20.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(
+                                    text = "Delete",
+                                    color = textColor,
+                                    style = ZapedTypography.labelLarge,
+                                )
+                            }
+                        },
+                        content = {
+                            TaskRow(
+                                task = task,
+                                onCheckedChange = { isChecked ->
+                                    onTaskCheckedChange(task.id, isChecked)
+                                },
+                            )
+                        },
                     )
                 }
-            }
-
-            // Spacer at bottom to account for BottomBar
-            item {
-                Spacer(modifier = Modifier.height(100.dp))
             }
         }
     }
@@ -306,100 +372,455 @@ fun TasksScreen(modifier: Modifier = Modifier) {
     if (showAddSheet) {
         AddTaskBottomSheet(
             onDismiss = { showAddSheet = false },
-            onSaveTask = { title, _, _, _, priority ->
-                val newTask = TaskItem(
-                    id = (taskGroups.flatMap { it.tasks }.maxOfOrNull { it.id } ?: 0) + 1,
-                    title = title,
-                    isCompleted = false,
-                    timeText = "Just now",
-                    timeIcon = ScheduleIcon,
-                    priorityText = "P$priority"
-                )
-                // Defaulting to "Today" for demo purposes
-                taskGroups = taskGroups.map { group ->
-                    if (group.title == "Today") {
-                        group.copy(tasks = group.tasks + newTask)
-                    } else group
-                }
-            }
+            onSaveTask = onSaveTask,
         )
     }
 }
 
-// --- Custom Components ---
+// --- Task Screen Components ---
 
 @Composable
-fun TaskMetadataRow(task: TaskItem) {
-    val zc = LocalZapedColors.current
+private fun AddTaskButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val shape = RoundedCornerShape(8.dp)
+
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .zapedShadow(zapedColors.shadowXs, shape)
+            .clip(shape)
+            .background(zapedColors.bgWhite0)
+            .border(1.dp, zapedColors.strokeSoft200, shape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = PlusIcon,
+            contentDescription = "Add task",
+            modifier = Modifier.size(14.dp),
+            tint = zapedColors.textSub600,
+        )
+    }
+}
+
+@Composable
+private fun TaskFilterRow(
+    selectedFilter: TaskFilter,
+    onFilterSelected: (TaskFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val shape = RoundedCornerShape(percent = 50)
 
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 4.dp)
     ) {
-        // Time / Status
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = task.timeIcon,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = if (task.isUnscheduled) zc.primaryBase else zc.textSub600
-            )
-            Spacer(modifier = Modifier.width(2.dp))
-            Text(
-                text = task.timeText,
-                style = ZapedTypography.bodySmall,
-                color = if (task.isUnscheduled) zc.primaryBase else zc.textSub600
-            )
-        }
+        TaskFilter.entries.forEach { filter ->
+            val selected = filter == selectedFilter
+            val isOverdueFilter = filter == TaskFilter.OVERDUE
+            val overdueRed = Color(0xFFFB3748)
+            val overdueBorder = Color(0xFFFF383C)
+            val overdueFill = Color(0xFFFFEBEC)
 
-        // Priority
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = task.priorityIcon,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = zc.textSub600
+            val contentColor = when {
+                selected && isOverdueFilter -> overdueRed
+                selected -> zapedColors.bgWhite0
+                isOverdueFilter -> overdueRed
+                else -> zapedColors.textSub600
+            }
+            val backgroundColor = when {
+                selected && isOverdueFilter -> overdueFill
+                selected -> zapedColors.bgStrong950
+                else -> zapedColors.bgWhite0
+            }
+            val borderColor = when {
+                selected && isOverdueFilter -> overdueBorder
+                selected -> null
+                else -> zapedColors.strokeSoft200
+            }
+
+            Row(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(shape)
+                    .background(backgroundColor)
+                    .then(
+                        if (borderColor == null) {
+                            Modifier
+                        } else {
+                            Modifier.border(1.dp, borderColor, shape)
+                        },
+                    )
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onFilterSelected(filter) },
+                    )
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                filter.icon?.let { icon ->
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = contentColor,
+                    )
+                }
+                Text(
+                    text = filter.label,
+                    style = ZapedTypography.labelLarge,
+                    color = contentColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskRow(
+    task: TaskItem,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val highlightOverdue = task.isOverdue && !task.isCompleted
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (highlightOverdue) zapedColors.bgWeak50 else zapedColors.bgWhite0)
+            .toggleable(
+                value = task.isCompleted,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange,
             )
-            Spacer(modifier = Modifier.width(2.dp))
-            Text(
-                text = task.priorityText,
-                style = ZapedTypography.bodySmall,
-                color = zc.textSub600
+            .padding(horizontal = 20.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        TaskCheckCircle(checked = task.isCompleted)
+
+        Spacer(modifier = Modifier.width(17.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = task.title,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = ZapedTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (task.isCompleted) zapedColors.textSoft400 else zapedColors.textStrong950,
+                    textDecoration = if (task.isCompleted) {
+                        TextDecoration.LineThrough
+                    } else {
+                        TextDecoration.None
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                PriorityTag(priority = task.priority)
+
+                if (highlightOverdue) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OverdueTag()
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            TaskMetaRow(
+                task = task,
+                modifier = Modifier.alpha(if (task.isCompleted) 0.5f else 1f),
             )
         }
     }
 }
 
 @Composable
-@Preview(showBackground = true)
-fun TasksScreenPreview() {
-    TasksScreen()
+private fun TaskCheckCircle(
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (checked) zapedColors.bgStrong950 else zapedColors.bgSub300),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = CheckIcon,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = zapedColors.bgWhite0,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PriorityTag(
+    priority: Int,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val color = when (priority) {
+        3 -> zapedColors.priorityHigh
+        2 -> zapedColors.priorityMedium
+        else -> zapedColors.priorityLow
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = FlagIcon,
+            contentDescription = "Priority $priority",
+            modifier = Modifier.size(12.dp),
+            tint = color,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = "P$priority",
+            style = ZapedTypography.labelLarge,
+            color = color,
+        )
+    }
+}
+
+@Composable
+private fun OverdueTag(
+    modifier: Modifier = Modifier,
+) {
+    val errorColor = MaterialTheme.colorScheme.error
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = ClockIcon,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = errorColor,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = "Overdue",
+            style = ZapedTypography.bodyMedium,
+            color = errorColor,
+        )
+    }
+}
+
+@Composable
+private fun TaskMetaRow(
+    task: TaskItem,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TaskMetaItem(icon = CalendarIcon, text = task.dateText)
+        task.timeText?.let { time ->
+            TaskMetaItem(icon = ClockIcon, text = time)
+        }
+    }
+}
+
+@Composable
+private fun TaskMetaItem(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = zapedColors.textSub600,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = text,
+            style = ZapedTypography.bodySmall,
+            color = zapedColors.textSub600,
+        )
+    }
+}
+
+@Composable
+private fun EmptyTasksState(
+    filter: TaskFilter,
+    onAddTask: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+
+    if (filter == TaskFilter.OVERDUE) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Nothing overdue",
+                style = ZapedTypography.bodyMedium,
+                color = zapedColors.textSub600,
+            )
+        }
+        return
+    }
+
+    val message = when (filter) {
+        TaskFilter.ALL -> "No tasks yet"
+        TaskFilter.TODAY -> "Nothing due today"
+        TaskFilter.OVERDUE -> ""
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.empty_tasks_illustration),
+            contentDescription = null,
+            modifier = Modifier.size(88.dp),
+        )
+
+        Text(
+            text = message,
+            style = ZapedTypography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            color = zapedColors.textSub600,
+        )
+
+        val buttonShape = RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .clip(buttonShape)
+                .background(zapedColors.bgWhite0)
+                .border(1.dp, zapedColors.strokeSoft200, buttonShape)
+                .clickable(role = Role.Button, onClick = onAddTask)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = PlusIcon,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = zapedColors.textSub600,
+            )
+            Text(
+                text = "New task",
+                style = ZapedTypography.bodyMedium,
+                color = zapedColors.textSub600,
+            )
+        }
+    }
+}
+
+// --- Preview ---
+
+private val previewTaskGroups = listOf(
+    TaskGroup(
+        kind = TaskGroupKind.OVERDUE,
+        title = "Overdue",
+        isOverdue = true,
+        tasks = listOf(
+            TaskItem(
+                id = "preview-1",
+                title = "Draft pitch deck",
+                isCompleted = false,
+                dateText = "Yesterday",
+                timeText = "12:00 PM",
+                priority = 1,
+                isOverdue = true,
+            ),
+        ),
+    ),
+    TaskGroup(
+        kind = TaskGroupKind.TODAY,
+        title = "Today",
+        isOverdue = false,
+        tasks = listOf(
+            TaskItem(
+                id = "preview-2",
+                title = "Date",
+                isCompleted = false,
+                dateText = "12/09/2026",
+                timeText = "3:00 PM",
+                priority = 3,
+                isOverdue = false,
+            ),
+            TaskItem(
+                id = "preview-3",
+                title = "Driving",
+                isCompleted = false,
+                dateText = "13/09/2026",
+                timeText = "6:00 PM",
+                priority = 2,
+                isOverdue = false,
+            ),
+        ),
+    ),
+)
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 721)
+@Composable
+private fun TasksContentPreview() {
+    ZapedTheme {
+        TasksContent(
+            taskGroups = previewTaskGroups,
+            onTaskCheckedChange = { _, _ -> },
+            onSaveTask = { _, _, _, _, _ -> },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTaskBottomSheet(
     onDismiss: () -> Unit,
-    onSaveTask: (title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) -> Unit
+    onSaveTask: (title: String, dateMillis: Long?, hour: Int?, minute: Int?, priority: Int) -> Unit,
 ) {
     val zapedColors = LocalZapedColors.current
     var title by remember { mutableStateOf("") }
-    
-    // Priority: 1 (Low), 2 (Medium), 3 (High)
     var priority by remember { mutableStateOf(1) }
-    
-    // Date & Time
     var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
     var selectedHour by remember { mutableStateOf<Int?>(null) }
     var selectedMinute by remember { mutableStateOf<Int?>(null) }
-    
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
-    
     val datePickerState = rememberDatePickerState()
     val timePickerState = rememberTimePickerState()
-    
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = zapedColors.bgWhite0,
@@ -407,17 +828,16 @@ fun AddTaskBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
         ) {
             Text(
-                text = "New Task",
-                style = MaterialTheme.typography.titleLarge,
-                color = zapedColors.textStrong950,
-                modifier = Modifier.padding(bottom = 16.dp)
+                text = "New task",
+                style = ZapedTypography.titleLarge.copy(fontWeight = FontWeight.Medium),
+                color = Color(0xFF5C5C5C),
+                modifier = Modifier.padding(bottom = 12.dp),
             )
-            
-            // Title Input
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -428,111 +848,141 @@ fun AddTaskBottomSheet(
                     focusedBorderColor = zapedColors.primaryBase,
                     unfocusedBorderColor = zapedColors.strokeSoft200,
                     focusedTextColor = zapedColors.textStrong950,
-                    unfocusedTextColor = zapedColors.textStrong950
-                )
+                    unfocusedTextColor = zapedColors.textStrong950,
+                ),
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Date & Time Row
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Date + Time + Priority label row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                ZapedButtonStroke(
+                ChipButton(
+                    icon = CalendarIcon,
+                    label = selectedDateMillis?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+                    } ?: "Date",
                     onClick = { showDatePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(DateRangeIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (selectedDateMillis != null) "Date Selected" else "Date")
-                }
-                
-                ZapedButtonStroke(
+                )
+                ChipButton(
+                    icon = ClockIcon,
+                    label = if (selectedHour != null) String.format(java.util.Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute) else "Time",
                     onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(ScheduleIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (selectedHour != null) String.format(java.util.Locale.getDefault(), "%02d:%02d", selectedHour, selectedMinute) else "Time")
-                }
+                )
             }
+
             Spacer(modifier = Modifier.height(16.dp))
-            
-            // Priority
-            Text("Priority", style = ZapedTypography.titleSmall, color = zapedColors.textStrong950)
-            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Priority",
+                style = ZapedTypography.bodySmall,
+                color = zapedColors.textSoft400,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Priority chips row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(1, 2, 3).forEach { p ->
-                    val isSelected = priority == p
-                    val label = when(p) {
-                        3 -> "P3 (High)"
+                listOf(1, 2, 3).forEach { option ->
+                    val isSelected = priority == option
+                    val label = when (option) {
+                        1 -> "P1 (Low)"
                         2 -> "P2 (Medium)"
-                        else -> "P1 (Low)"
+                        else -> "P3 (High)"
                     }
-                    val bgColor = if (isSelected) zapedColors.textStrong950 else zapedColors.bgWhite0
-                    val textColor = if (isSelected) zapedColors.bgWhite0 else zapedColors.textStrong950
-                    
+                    val color = when (option) {
+                        3 -> zapedColors.priorityHigh
+                        2 -> zapedColors.priorityMedium
+                        else -> zapedColors.priorityLow
+                    }
+                    val chipShape = RoundedCornerShape(8.dp)
                     Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(RadiusButton))
-                            .background(bgColor)
-                            .clickable { priority = p }
+                            .clip(chipShape)
+                            .background(if (isSelected) zapedColors.bgWhite0 else Color(0x00FFFFFF))
                             .then(
-                                if (!isSelected) Modifier.background(zapedColors.bgWhite0).padding(1.dp).background(zapedColors.bgWhite0) 
-                                else Modifier
+                                if (isSelected) {
+                                    Modifier.border(1.dp, color, chipShape)
+                                } else {
+                                    Modifier.border(1.dp, zapedColors.strokeSoft200, chipShape)
+                                },
                             )
-                            .padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center
+                            .clickable { priority = option }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(label, color = textColor, style = ZapedTypography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                        Icon(
+                            imageVector = FlagIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(11.5.dp),
+                            tint = color,
+                        )
+                        Text(
+                            text = label,
+                            style = ZapedTypography.bodySmall,
+                            color = if (isSelected) color else zapedColors.textSub600,
+                        )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Save
-            ZapedButtonPrimary(
-                onClick = { 
-                    onSaveTask(title, selectedDateMillis, selectedHour, selectedMinute, priority)
-                    onDismiss()
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Add Task button
+            val canSave = title.isNotBlank()
+            ZapedButtonLighter(
+                onClick = {
+                    if (canSave) {
+                        onSaveTask(title, selectedDateMillis, selectedHour, selectedMinute, priority)
+                        onDismiss()
+                    }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (canSave) 1f else 0.5f),
             ) {
                 Text("Add Task")
             }
         }
     }
-    
+
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = {
-                    selectedDateMillis = datePickerState.selectedDateMillis
-                    showDatePicker = false
-                }) { Text("OK") }
+                TextButton(
+                    onClick = {
+                        selectedDateMillis = datePickerState.selectedDateMillis
+                        showDatePicker = false
+                    },
+                ) { Text("OK") }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
+            },
         ) {
             DatePicker(state = datePickerState)
         }
     }
-    
+
     if (showTimePicker) {
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             confirmButton = {
-                TextButton(onClick = {
-                    selectedHour = timePickerState.hour
-                    selectedMinute = timePickerState.minute
-                    showTimePicker = false
-                }) { Text("OK") }
+                TextButton(
+                    onClick = {
+                        selectedHour = timePickerState.hour
+                        selectedMinute = timePickerState.minute
+                        showTimePicker = false
+                    },
+                ) { Text("OK") }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
@@ -540,7 +990,41 @@ fun AddTaskBottomSheet(
             title = { Text("Select Time") },
             text = {
                 TimePicker(state = timePickerState)
-            }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ChipButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = LocalZapedColors.current.textSub600,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(zapedColors.bgWhite0)
+            .border(1.dp, zapedColors.strokeSoft200, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = tint,
+        )
+        Text(
+            text = label,
+            style = ZapedTypography.bodySmall,
+            color = zapedColors.textSub600,
         )
     }
 }
