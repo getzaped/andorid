@@ -1135,23 +1135,15 @@ private fun TaskSheet(
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (onDelete != null) {
-                    TextButton(
-                        onClick = { closeThen(onDelete) },
-                        enabled = !isClosing,
-                    ) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error, style = ZapedTypography.labelLarge)
-                    }
-                }
                 Button(
                     onClick = ::save,
                     enabled = canSave,
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(RadiusButton),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = zapedColors.primaryBase,
@@ -1161,6 +1153,15 @@ private fun TaskSheet(
                     ),
                 ) {
                     Text(if (isEditing) "Save" else "Add task", style = ZapedTypography.labelLarge)
+                }
+                if (onDelete != null) {
+                    TextButton(
+                        onClick = { closeThen(onDelete) },
+                        enabled = !isClosing,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Text("Delete task", color = MaterialTheme.colorScheme.error, style = ZapedTypography.labelLarge)
+                    }
                 }
             }
         }

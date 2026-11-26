@@ -357,7 +357,8 @@ private fun agendaDays(events: List<CalendarEvent>): Map<LocalDate, List<Calenda
     val today = LocalDate.now()
     val todayStart = today.atStartOfDay()
     return events
-        .filter { it.endTime.isAfter(todayStart) }
+        // The schedule lists timed events only; all-day ones stay in the calendar views.
+        .filter { !it.isAllDay && it.endTime.isAfter(todayStart) }
         .groupBy { event ->
             val start = event.startTime.toLocalDate()
             if (start.isBefore(today)) today else start
