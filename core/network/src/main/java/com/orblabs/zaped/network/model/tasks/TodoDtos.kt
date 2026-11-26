@@ -15,6 +15,24 @@ data class CreateTodoRequest(
     @SerialName("listId") val listId: String? = null,
 )
 
+/** Body of `POST /v1/todos/{id}/toggle`. */
+@Serializable
+data class ToggleTodoRequest(
+    @SerialName("completed") val completed: Boolean,
+)
+
+/**
+ * A full edit of a todo for `PATCH /v1/todos/{id}`. Every field is sent; a null clears it on
+ * the server (see [com.orblabs.zaped.network.api.KtorTodoApiService.updateTodo], which writes
+ * nulls explicitly because the shared JSON config drops them).
+ */
+data class UpdateTodoRequest(
+    val text: String,
+    val dueOn: String?,
+    val scheduledAt: String?,
+    val priority: Int?,
+)
+
 @Serializable
 data class TodoDto(
     @SerialName("id") val id: String,
