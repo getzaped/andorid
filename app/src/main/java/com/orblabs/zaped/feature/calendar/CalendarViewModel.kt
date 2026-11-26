@@ -50,11 +50,21 @@ internal data class CalendarUiState(
     val dateHeader: DateHeader = DateHeader("", ""),
     val initials: String = "",
     val threeDayAnchor: LocalDate = LocalDate.now(),
-    /** Calendars new events can be written to. */
-    val availableCalendars: List<String> = emptyList(),
+    /** Calendars new events can be written to, default first. */
+    val availableCalendars: List<CalendarChoice> = emptyList(),
     /** Events are being fetched for the current window. */
     val isLoading: Boolean = false,
 )
+
+/** A calendar the user can create events in. */
+data class CalendarChoice(
+    val id: String?,
+    val name: String,
+    val colorHex: String?,
+)
+
+/** Prefix of the id of an event that is saved locally but not yet confirmed by the server. */
+const val PENDING_EVENT_ID_PREFIX = "pending_"
 
 private data class Selection(
     val selectedDate: LocalDate,
@@ -95,6 +105,28 @@ class CalendarViewModel @Inject constructor(
     private val _events = MutableStateFlow<List<CalendarEvent>>(emptyList())
     val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
 
+    /** Events just created, shown until the server confirms them so saving feels instant. */
+    private val pendingEvents = MutableStateFlow<List<CalendarEvent>>(emptyList())
+
+    /**
+     * Edits and deletes applied locally until the server answers (a null value hides the
+     * event), so both feel instant and roll back cleanly on failure.
+     */
+    private val optimisticChanges = MutableStateFlow<Map<String, CalendarEvent?>>(emptyMap())
+
+    private val allEvents: Flow<List<CalendarEvent>> = combine(
+        _events,
+        pendingEvents,
+        optimisticChanges,
+    ) { events, pending, changes ->
+        val shown = if (changes.isEmpty()) {
+            events
+        } else {
+            events.mapNotNull { event -> if (changes.containsKey(event.id)) changes[event.id] else event }
+        }
+        if (pending.isEmpty()) shown else shown + pending
+    }
+
     private val isLoading = MutableStateFlow(false)
     private val connections = MutableStateFlow<List<CalendarConnection>>(emptyList())
 
@@ -109,7 +141,7 @@ class CalendarViewModel @Inject constructor(
     private var requestedWindow: ClosedRange<LocalDate>? = null
 
     /** Positions only depend on the events, so they aren't recomputed while scrolling. */
-    private val positionedEventsByDay: StateFlow<Map<LocalDate, List<PositionedCalendarEvent>>> = _events
+    private val positionedEventsByDay: StateFlow<Map<LocalDate, List<PositionedCalendarEvent>>> = allEvents
         .map { layoutByDay(it) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
@@ -131,7 +163,7 @@ class CalendarViewModel @Inject constructor(
     internal val uiState: StateFlow<CalendarUiState> = combine(
         authRepository.authState,
         selection,
-        combine(_events, positionedEventsByDay) { events, positioned -> events to positioned },
+        combine(allEvents, positionedEventsByDay) { events, positioned -> events to positioned },
         writableCalendars,
         combine(isLoading, _is24HourFormat) { loading, is24Hour -> loading to is24Hour },
     ) { authState, selection, (eventsList, positioned), writable, (loading, is24Hour) ->
@@ -155,9 +187,14 @@ class CalendarViewModel @Inject constructor(
             dateHeader = dateHeader(selection.displayedDate),
             initials = authState.initials(),
             threeDayAnchor = selection.threeDayAnchor,
-            availableCalendars = writable.map { it.name }.distinct().ifEmpty {
-                eventsList.map { it.calendarName }.filter { it.isNotBlank() }.distinct()
-            },
+            availableCalendars = writable
+                .map { CalendarChoice(id = it.id, name = it.name, colorHex = it.colorHex) }
+                .distinctBy { it.id }
+                .ifEmpty {
+                    eventsList.filter { it.calendarName.isNotBlank() }
+                        .distinctBy { it.calendarName }
+                        .map { CalendarChoice(id = it.calendarId.ifBlank { null }, name = it.calendarName, colorHex = it.colorHex) }
+                },
             isLoading = loading,
         )
     }.stateIn(
@@ -238,31 +275,83 @@ class CalendarViewModel @Inject constructor(
             ?: connections.value.flatMap { it.calendars }
                 .firstOrNull { it.isWritable && it.name == event.calendarName }?.id
             ?: _events.value.firstOrNull { it.calendarName == event.calendarName && it.calendarId.isNotBlank() }?.calendarId
-        val zone = ZoneId.systemDefault()
-        val startDay = event.startTime.toLocalDate()
-        // All-day ranges are end-exclusive: a one-day event ends the next day.
-        val endDay = event.endTime.toLocalDate().let { if (it.isAfter(startDay)) it else startDay.plusDays(1) }
         val request = CreateCalendarEventRequest(
             title = event.title,
             description = event.description.takeIf { it.isNotBlank() },
             location = event.location.takeIf { it.isNotBlank() },
             calendarId = resolvedCalendarId,
-            times = if (event.isAllDay) {
-                CalendarEventTimesDto(startDate = startDay.toString(), endDate = endDay.toString())
-            } else {
-                CalendarEventTimesDto(
-                    startsAt = event.startTime.atZone(zone).toInstant().toString(),
-                    endsAt = event.endTime.atZone(zone).toInstant().toString(),
-                    timeZone = zone.id,
-                )
-            },
+            times = timesFor(event),
         )
+        val pending = event.copy(
+            id = "$PENDING_EVENT_ID_PREFIX${System.nanoTime()}",
+            calendarId = resolvedCalendarId.orEmpty(),
+        )
+        pendingEvents.value = pendingEvents.value + pending
         viewModelScope.launch {
             val result = calendarRepository.createEvent(request)
+            // On success the repository already holds the real event.
+            pendingEvents.value = pendingEvents.value.filterNot { it.id == pending.id }
             if (result is NetworkResult.Error) {
                 messages.send(result.error.toMessage("Couldn't create the event. Try again."))
             }
         }
+    }
+
+    /** Saves [edited] over the event with [eventId]; shown immediately, reverted on failure. */
+    fun updateEvent(eventId: String, edited: CalendarEvent) {
+        val request = UpdateCalendarEventRequest(
+            title = edited.title,
+            // Empty strings clear the field on the server; nulls would leave it unchanged.
+            description = edited.description,
+            location = edited.location,
+            times = timesFor(edited),
+        )
+        val existing = _events.value.firstOrNull { it.id == eventId }
+        val preview = (existing ?: edited).copy(
+            title = edited.title,
+            description = edited.description,
+            location = edited.location,
+            isAllDay = edited.isAllDay,
+            startTime = edited.startTime,
+            endTime = edited.endTime,
+        )
+        optimisticChanges.value = optimisticChanges.value + (eventId to preview)
+        viewModelScope.launch {
+            val result = calendarRepository.updateEvent(eventId, request)
+            optimisticChanges.value = optimisticChanges.value - eventId
+            if (result is NetworkResult.Error) {
+                messages.send(result.error.toMessage("Couldn't save your changes. Try again."))
+            }
+        }
+    }
+
+    /** Removes the event straight away; it comes back with a message if the server refuses. */
+    fun deleteEvent(eventId: String) {
+        optimisticChanges.value = optimisticChanges.value + (eventId to null)
+        viewModelScope.launch {
+            val result = calendarRepository.deleteEvent(eventId)
+            optimisticChanges.value = optimisticChanges.value - eventId
+            if (result is NetworkResult.Error) {
+                messages.send(result.error.toMessage("Couldn't delete the event. Try again."))
+            } else {
+                messages.send("Event deleted")
+            }
+        }
+    }
+
+    private fun timesFor(event: CalendarEvent): CalendarEventTimesDto {
+        if (event.isAllDay) {
+            val startDay = event.startTime.toLocalDate()
+            // All-day ranges are end-exclusive: a one-day event ends the next day.
+            val endDay = event.endTime.toLocalDate().let { if (it.isAfter(startDay)) it else startDay.plusDays(1) }
+            return CalendarEventTimesDto(startDate = startDay.toString(), endDate = endDay.toString())
+        }
+        val zone = ZoneId.systemDefault()
+        return CalendarEventTimesDto(
+            startsAt = event.startTime.atZone(zone).toInstant().toString(),
+            endsAt = event.endTime.atZone(zone).toInstant().toString(),
+            timeZone = zone.id,
+        )
     }
 
     fun set24HourFormat(enabled: Boolean) {
@@ -273,13 +362,12 @@ class CalendarViewModel @Inject constructor(
         _events.value = events
     }
 
-    fun updateRsvpStatus(eventId: String, responseStatus: String) {
+    /** [response] is `ACCEPTED`, `TENTATIVE` or `DECLINED`. */
+    fun updateRsvpStatus(eventId: String, response: String) {
         viewModelScope.launch {
-            val request = UpdateCalendarEventRequest(responseStatus = responseStatus)
-            val result = calendarRepository.updateEvent(eventId, request)
+            val result = calendarRepository.respondToEvent(eventId, response)
             if (result is NetworkResult.Error) {
                 messages.send(result.error.toMessage("Couldn't update your response. Try again."))
-                loadEvents()
             }
         }
     }

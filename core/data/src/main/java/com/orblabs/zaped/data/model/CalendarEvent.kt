@@ -24,7 +24,11 @@ data class CalendarEvent(
     val calendarId: String = "",
     val calendarName: String = "",
     val conferenceUrl: String? = null,
+    /** `NEEDS_ACTION`, `ACCEPTED`, `TENTATIVE` or `DECLINED`; null when the user isn't a guest. */
     val responseStatus: String? = null,
+    /** The user is a guest (not the organiser) and can RSVP. */
+    val canRespond: Boolean = false,
+    val isEditable: Boolean = false,
 )
 
 enum class EventCategory { WORK, FOCUS, MEETING, HEALTH, PERSONAL }

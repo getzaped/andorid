@@ -77,6 +77,8 @@ fun CalendarScreen(
         onOpenSettings = onOpenSettings,
         onRsvp = viewModel::updateRsvpStatus,
         onSaveEvent = viewModel::addEvent,
+        onUpdateEvent = viewModel::updateEvent,
+        onDeleteEvent = viewModel::deleteEvent,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -98,6 +100,8 @@ private fun CalendarContent(
     onViewModeSelected: (CalendarViewMode) -> Unit,
     onRsvp: (String, String) -> Unit,
     onSaveEvent: (CalendarEvent) -> Unit,
+    onUpdateEvent: (String, CalendarEvent) -> Unit,
+    onDeleteEvent: (String) -> Unit,
     onOpenSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -106,7 +110,13 @@ private fun CalendarContent(
     var showViewMenu by remember { mutableStateOf(false) }
     var topBarHeightPx by remember { mutableStateOf(0) }
     var selectedEventForDetails by remember { mutableStateOf<CalendarEvent?>(null) }
+    // Events still being saved have no server id yet, so there is nothing to open.
+    val openDetails: (CalendarEvent) -> Unit = { event ->
+        if (!event.id.startsWith(PENDING_EVENT_ID_PREFIX)) selectedEventForDetails = event
+    }
     var draftEvent by remember { mutableStateOf<CalendarEvent?>(null) }
+    // Set while the sheet edits an existing event (draftEvent then holds the edited copy).
+    var editingEvent by remember { mutableStateOf<CalendarEvent?>(null) }
     // Bumped on every explicit date pick, so views scroll to it even if it is already selected.
     var jumpRequest by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -150,24 +160,35 @@ private fun CalendarContent(
                                 }
                                 draftEvent = newDraftEvent(start)
                             },
-                            onEventClick = { selectedEventForDetails = it },
+                            onEventClick = openDetails,
                             state = agendaScrollState,
                             scrollToDate = uiState.selectedDate,
                             scrollRequest = jumpRequest,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        val eventsToRender = remember(uiState.positionedEventsByDay, draftEvent) {
+                        val eventsToRender = remember(uiState.positionedEventsByDay, draftEvent, editingEvent) {
                             val draft = draftEvent
-                            if (draft == null) {
-                                uiState.positionedEventsByDay
-                            } else {
-                                val modified = uiState.positionedEventsByDay.toMutableMap()
+                            val editingId = editingEvent?.id
+                            if (draft == null) return@remember uiState.positionedEventsByDay
+                            val modified = uiState.positionedEventsByDay.toMutableMap()
+                            // While editing, the preview replaces the original block.
+                            if (editingId != null) {
+                                for ((date, dayEvents) in uiState.positionedEventsByDay) {
+                                    if (dayEvents.any { it.event.id == editingId }) {
+                                        modified[date] = EventLayoutCalculator.calculateLayout(
+                                            dayEvents.map { it.event }.filter { it.id != editingId }
+                                        )
+                                    }
+                                }
+                            }
+                            // All-day events aren't drawn on the timed grid.
+                            if (!draft.isAllDay) {
                                 val date = draft.startTime.toLocalDate()
                                 val dayEvents = (modified[date]?.map { it.event } ?: emptyList()) + draft
                                 modified[date] = EventLayoutCalculator.calculateLayout(dayEvents)
-                                modified
                             }
+                            modified
                         }
                         ContinuousTimeGrid(
                             selectedDate = uiState.selectedDate,
@@ -177,7 +198,7 @@ private fun CalendarContent(
                             onModeChange = onViewModeSelected,
                             onDateSelected = onDateSelected,
                             onVisibleDateChanged = onVisibleDateChanged,
-                            onEventClick = { selectedEventForDetails = it },
+                            onEventClick = openDetails,
                             onTimeSlotClick = { date, time -> draftEvent = newDraftEvent(date.atTime(time)) },
                             scrollState = timeGridScrollState,
                             jumpRequest = jumpRequest,
@@ -274,14 +295,23 @@ private fun CalendarContent(
                 .padding(bottom = 88.dp),
         )
 
-        selectedEventForDetails?.let { event ->
+        selectedEventForDetails?.let { selected ->
+            // Follow the latest copy (e.g. after an RSVP lands) rather than the tapped snapshot.
+            val event = uiState.events.firstOrNull { it.id == selected.id } ?: selected
             EventDetailsDialog(
                 event = event,
+                is24HourFormat = uiState.is24HourFormat,
                 onDismiss = { selectedEventForDetails = null },
-                onRsvp = { status ->
-                    onRsvp(event.id, status)
+                onRsvp = { status -> onRsvp(event.id, status) },
+                onEdit = {
                     selectedEventForDetails = null
-                }
+                    editingEvent = event
+                    draftEvent = event.copy(id = "${DRAFT_EVENT_ID_PREFIX}edit_${event.id}")
+                },
+                onDelete = {
+                    selectedEventForDetails = null
+                    onDeleteEvent(event.id)
+                },
             )
         }
 
@@ -290,11 +320,21 @@ private fun CalendarContent(
                 draftEvent = draft,
                 is24HourFormat = uiState.is24HourFormat,
                 availableCalendars = uiState.availableCalendars,
-                onDismissRequest = { draftEvent = null },
-                onSaveEvent = {
-                    onSaveEvent(it)
+                isEditing = editingEvent != null,
+                onDismissRequest = {
                     draftEvent = null
-                }
+                    editingEvent = null
+                },
+                onSaveEvent = { saved ->
+                    val original = editingEvent
+                    if (original != null) onUpdateEvent(original.id, saved) else onSaveEvent(saved)
+                    draftEvent = null
+                    editingEvent = null
+                },
+                onDraftChange = { updated ->
+                    // Only while the sheet is still open; a late update must not revive it.
+                    if (draftEvent != null) draftEvent = updated
+                },
             )
         }
     }

@@ -66,6 +66,7 @@ import com.orblabs.zaped.components.ZapedEventState
 import com.orblabs.zaped.components.drawZapedCurrentTimeIndicator
 import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.data.model.eventCategoryColor
+import com.orblabs.zaped.feature.calendar.PENDING_EVENT_ID_PREFIX
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import com.orblabs.zaped.theme.LocalZapedColors
@@ -352,7 +353,10 @@ fun ContinuousTimeGrid(
                                 val startOffset = eventWidth * positionedEvent.columnIndex.toFloat()
 
                                 val isDraft = event.id.startsWith(DRAFT_EVENT_ID_PREFIX)
+                                val isPending = event.id.startsWith(PENDING_EVENT_ID_PREFIX)
                                 val state = when {
+                                    // An existing event being edited previews as selected, not as a draft.
+                                    event.id.startsWith("${DRAFT_EVENT_ID_PREFIX}edit_") -> ZapedEventState.SELECTED
                                     isDraft -> ZapedEventState.DRAFT
                                     !event.endTime.isAfter(now) -> ZapedEventState.PAST
                                     else -> ZapedEventState.DEFAULT
@@ -369,7 +373,7 @@ fun ContinuousTimeGrid(
                                         .height(height)
                                         .padding(end = 2.dp, bottom = 2.dp)
                                         .clip(RoundedCornerShape(RadiusButton))
-                                        .clickable(enabled = !isDraft) { onEventClick(event) },
+                                        .clickable(enabled = !isDraft && !isPending) { onEventClick(event) },
                                     isShort = height < 50.dp
                                 )
                             }
