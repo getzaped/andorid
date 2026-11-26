@@ -1,22 +1,25 @@
 package com.orblabs.zaped.feature.calendar.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,53 +28,96 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.components.ZapedEventBlock
+import com.orblabs.zaped.components.ZapedEventState
 import com.orblabs.zaped.components.drawZapedCurrentTimeIndicator
 import com.orblabs.zaped.data.model.CalendarEvent
+import com.orblabs.zaped.data.model.eventCategoryColor
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
-import com.orblabs.zaped.data.model.eventCategoryColor
 import com.orblabs.zaped.theme.LocalZapedColors
+import com.orblabs.zaped.theme.RadiusButton
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlinx.coroutines.launch
 
+/** Prefix of the id given to the not-yet-saved event shown while creating one. */
+const val DRAFT_EVENT_ID_PREFIX = "draft_"
+
+private val HeaderHeight = 72.dp
+private val TimeAxisWidth = 56.dp
+/** Room under the last hour so it isn't hidden behind the floating bottom bar. */
+private val BottomInset = 120.dp
+
+private const val MIN_VISIBLE_DAYS = 1f
+private const val MAX_VISIBLE_DAYS = 7f
+private const val MIN_HOUR_HEIGHT = 40f
+private const val MAX_HOUR_HEIGHT = 120f
+/** Selecting a date further away than this jumps instead of scrolling through every day. */
+private const val MAX_ANIMATED_JUMP_PAGES = 10
+
+private fun visibleDaysFor(mode: CalendarViewMode): Float = when (mode) {
+    CalendarViewMode.DAY_1 -> 1f
+    else -> 3f
+}
+
+private fun hourHeightFor(mode: CalendarViewMode): Float = when (mode) {
+    CalendarViewMode.DAY_1 -> 100f
+    else -> 72f
+}
+
+private fun <T> zoomSpring() = spring<T>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
+/**
+ * Day/3-day time grid: one infinite horizontal pager of day columns with a shared vertical
+ * scroll. Pinching morphs between 1 and 3 days and snaps to the nearest mode on release.
+ *
+ * @param jumpRequest bump to scroll to [selectedDate] even when it hasn't changed (e.g. the
+ * user picked the already-selected date after swiping away from it).
+ */
 @Composable
 fun ContinuousTimeGrid(
     selectedDate: LocalDate,
@@ -84,80 +130,95 @@ fun ContinuousTimeGrid(
     onEventClick: (CalendarEvent) -> Unit = {},
     onTimeSlotClick: (LocalDate, LocalTime) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
-    scrollState: ScrollState = rememberScrollState()
+    scrollState: ScrollState = rememberScrollState(),
+    jumpRequest: Int = 0,
 ) {
     val zapedColors = LocalZapedColors.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
-    var hasInitialScrolled by rememberSaveable { mutableStateOf(false) }
+    val now by rememberNow()
 
-    // Map mode to target visible days and target hour height
-    val targetDays = when (currentMode) {
-        CalendarViewMode.DAY_1 -> 1f
-        CalendarViewMode.DAYS_3 -> 3f
-
-        else -> 3f
-    }
-
-    val targetHourHeight = when (currentMode) {
-        CalendarViewMode.DAY_1 -> 100.dp
-        CalendarViewMode.DAYS_3 -> 72.dp
-
-        else -> 72.dp
-    }
+    val currentModeState by rememberUpdatedState(currentMode)
+    val selectedDateState by rememberUpdatedState(selectedDate)
+    val onModeChangeState by rememberUpdatedState(onModeChange)
+    val onDateSelectedState by rememberUpdatedState(onDateSelected)
+    val onVisibleDateChangedState by rememberUpdatedState(onVisibleDateChanged)
 
     // Animatables for continuous pinch-to-zoom morphing
-    val visibleDaysAnim = remember { Animatable(targetDays) }
-    val hourHeightAnim = remember { Animatable(targetHourHeight.value) }
+    val visibleDaysAnim = remember { Animatable(visibleDaysFor(currentMode)) }
+    val hourHeightAnim = remember { Animatable(hourHeightFor(currentMode)) }
 
     LaunchedEffect(currentMode) {
-        launch { visibleDaysAnim.animateTo(targetDays, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) }
-        launch { hourHeightAnim.animateTo(targetHourHeight.value, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) }
+        launch { visibleDaysAnim.animateTo(visibleDaysFor(currentMode), zoomSpring()) }
+        launch { hourHeightAnim.animateTo(hourHeightFor(currentMode), zoomSpring()) }
     }
 
-    LaunchedEffect(scrollState.maxValue, hasInitialScrolled) {
-        if (!hasInitialScrolled && scrollState.maxValue > 0) {
-            val now = LocalTime.now()
-            val minutes = now.hour * 60 + now.minute
-            val initialHourHeightDp = when (currentMode) {
-                CalendarViewMode.DAY_1 -> 100.dp
-                else -> 72.dp
+    // Keep the time in the middle of the viewport fixed while the hour height changes,
+    // so zooming doesn't make the content slide away.
+    LaunchedEffect(scrollState) {
+        var previous = hourHeightAnim.value
+        snapshotFlow { hourHeightAnim.value }.collect { height ->
+            if (previous > 0f && height != previous) {
+                val half = scrollState.viewportSize / 2f
+                val target = (scrollState.value + half) * (height / previous) - half
+                scrollState.dispatchRawDelta(target - scrollState.value)
             }
-            val hourHeightPxRaw = with(density) { initialHourHeightDp.toPx() }
-            val offset = (minutes / 60f) * hourHeightPxRaw
-            scrollState.scrollTo((offset - 400).toInt().coerceAtLeast(0))
-            hasInitialScrolled = true
+            previous = height
+        }
+    }
+
+    // Open on the current time (a little above it), once the content can scroll.
+    var didInitialScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollState.maxValue > 0) {
+        if (didInitialScroll || scrollState.maxValue <= 0) return@LaunchedEffect
+        didInitialScroll = true
+        if (scrollState.value == 0) {
+            val hourPx = with(density) { hourHeightAnim.value.dp.toPx() }
+            val nowTime = LocalTime.now()
+            val target = ((nowTime.hour + nowTime.minute / 60f) - 1.5f) * hourPx
+            scrollState.scrollTo(target.toInt().coerceAtLeast(0))
         }
     }
 
     val anchorDate = remember { selectedDate }
     val initialPage = Int.MAX_VALUE / 2
     val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
+    fun dateForPage(page: Int): LocalDate = anchorDate.plusDays((page - initialPage).toLong())
 
-    // Update top bar title / displayed month when scrolling through pages
-    LaunchedEffect(pagerState.settledPage) {
-        val visibleDate = anchorDate.plusDays((pagerState.settledPage - initialPage).toLong())
-        onVisibleDateChanged(visibleDate)
-    }
-
-    // Jump to selected date when changed externally or via explicit header tap
-    LaunchedEffect(selectedDate, currentMode) {
-        val daysDiff = java.time.temporal.ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
-        val targetPage = initialPage + daysDiff
-        if (pagerState.currentPage != targetPage) {
-            pagerState.animateScrollToPage(targetPage)
+    // Report the leftmost settled day (drives the top bar title). In day view the visible
+    // day *is* the selection, so swiping moves it along.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val date = dateForPage(page)
+            onVisibleDateChangedState(date)
+            if (currentModeState == CalendarViewMode.DAY_1 && date != selectedDateState) {
+                onDateSelectedState(date)
+            }
         }
     }
 
-    val timeAxisWidth = 56.dp
+    // Bring the selected date into view, but only if it isn't on screen already: changing
+    // mode or tapping a visible day shouldn't yank the pager around.
+    LaunchedEffect(selectedDate, jumpRequest) {
+        val target = initialPage + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+        val first = pagerState.currentPage
+        val visibleCount = ceil(visibleDaysAnim.targetValue).toInt().coerceAtLeast(1)
+        if (target in first until first + visibleCount) return@LaunchedEffect
+        if (abs(target - first) > MAX_ANIMATED_JUMP_PAGES) {
+            pagerState.scrollToPage(target)
+        } else {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+
+    val timeFormatter = remember(is24HourFormat) {
+        DateTimeFormatter.ofPattern(if (is24HourFormat) "HH:mm" else "h:mm a")
+    }
 
     Row(modifier = modifier.fillMaxSize()) {
         // FIXED TIME AXIS COLUMN
-        Column(modifier = Modifier.width(timeAxisWidth).fillMaxHeight()) {
-            // Header spacer (aligned with DateHeader)
-            Spacer(modifier = Modifier.height(72.dp))
-
-            // Scrollable time axis
+        Column(modifier = Modifier.width(TimeAxisWidth).fillMaxHeight()) {
+            Spacer(modifier = Modifier.height(HeaderHeight))
             TimeAxis(
                 is24HourFormat = is24HourFormat,
                 hourHeight = hourHeightAnim.value.dp,
@@ -174,30 +235,39 @@ fun ContinuousTimeGrid(
                 .weight(1f)
                 .fillMaxHeight()
                 .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val zoom = event.calculateZoom()
-                            
-                            if (zoom != 1f) {
-                                coroutineScope.launch {
-                                    val newDays = (visibleDaysAnim.value / zoom).coerceIn(1f, 7f)
-                                    visibleDaysAnim.snapTo(newDays)
-                                    
-                                    val newHeight = (hourHeightAnim.value * zoom).coerceIn(40f, 120f)
-                                    hourHeightAnim.snapTo(newHeight)
+                    // Two-finger pinch. Handled in the Initial pass and consumed, so the pager
+                    // and the vertical scroll don't also move while zooming.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var zoomed = false
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } >= 2) {
+                                val zoom = event.calculateZoom()
+                                if (zoom != 1f) {
+                                    zoomed = true
+                                    val newDays = (visibleDaysAnim.value / zoom)
+                                        .coerceIn(MIN_VISIBLE_DAYS, MAX_VISIBLE_DAYS)
+                                    val newHeight = (hourHeightAnim.value * zoom)
+                                        .coerceIn(MIN_HOUR_HEIGHT, MAX_HOUR_HEIGHT)
+                                    coroutineScope.launch { visibleDaysAnim.snapTo(newDays) }
+                                    coroutineScope.launch { hourHeightAnim.snapTo(newHeight) }
                                 }
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
-                            
-                            if (event.changes.all { !it.pressed }) {
-                                val finalDays = visibleDaysAnim.value
-                                val closest = when {
-                                    finalDays < 2f -> CalendarViewMode.DAY_1
-                                    finalDays < 5f -> CalendarViewMode.DAYS_3
-                                    else -> CalendarViewMode.DAYS_3
-                                }
-                                onModeChange(closest)
+                        } while (event.changes.any { it.pressed })
+
+                        if (zoomed) {
+                            // Settle on the nearest mode. Animate explicitly: if the mode
+                            // doesn't change, nothing else would snap the zoom back.
+                            val closest = if (visibleDaysAnim.value < 2f) {
+                                CalendarViewMode.DAY_1
+                            } else {
+                                CalendarViewMode.DAYS_3
                             }
+                            coroutineScope.launch { visibleDaysAnim.animateTo(visibleDaysFor(closest), zoomSpring()) }
+                            coroutineScope.launch { hourHeightAnim.animateTo(hourHeightFor(closest), zoomSpring()) }
+                            if (closest != currentModeState) onModeChangeState(closest)
                         }
                     }
                 }
@@ -206,75 +276,41 @@ fun ContinuousTimeGrid(
             val dayWidthPx = if (maxW > 0) maxW / visibleDaysAnim.value else 1f
             val dayWidthDp = with(density) { dayWidthPx.toDp() }
             val hourHeightDp = hourHeightAnim.value.dp
+            val pagesPerFling = if (currentMode == CalendarViewMode.DAY_1) 1 else 3
 
-            // Single unified horizontal pager for both Header and Columns
             HorizontalPager(
                 state = pagerState,
                 pageSize = PageSize.Fixed(dayWidthDp),
+                beyondViewportPageCount = 1,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pagerState,
+                    pagerSnapDistance = PagerSnapDistance.atMost(pagesPerFling),
+                ),
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                val date = anchorDate.plusDays((page - initialPage).toLong())
+                val date = dateForPage(page)
                 val isSelected = date == selectedDate
-                val isToday = date == LocalDate.now()
+                val isToday = date == now.toLocalDate()
                 val dayEvents = eventsByDay[date] ?: emptyList()
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Date Header
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                            .clickable {
-                                onDateSelected(date)
-                                coroutineScope.launch { pagerState.animateScrollToPage(page) }
-                            }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val weekday = date.dayOfWeek.getDisplayName(
-                            if (visibleDaysAnim.value < 4) TextStyle.SHORT else TextStyle.NARROW,
-                            Locale.getDefault()
-                        ).uppercase()
+                    DayHeader(
+                        date = date,
+                        isSelected = isSelected,
+                        isToday = isToday,
+                        onClick = { onDateSelected(date) },
+                    )
 
-                        Text(
-                            text = weekday,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) zapedColors.primaryBase else zapedColors.textSub600,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) zapedColors.primaryBase else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = date.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (isSelected) zapedColors.textOnAccent else zapedColors.textStrong950,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        if (isToday) {
-                            Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(zapedColors.primaryBase))
-                        }
-                    }
-
-                    // Column Events (Scrollable synced with TimeAxis)
+                    // Day column (scrolls together with the time axis)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                             .verticalScroll(scrollState)
                             .drawBehind {
-                                // Draw horizontal grid lines (they scroll with the Box, but match the left TimeAxis)
-                                val hourHeightPxRaw = hourHeightDp.toPx()
+                                val hourHeightPx = hourHeightDp.toPx()
                                 for (hour in 0..24) {
-                                    val y = hour * hourHeightPxRaw
+                                    val y = hour * hourHeightPx
                                     drawLine(
                                         color = zapedColors.strokeSoft200,
                                         start = Offset(0f, y),
@@ -282,7 +318,6 @@ fun ContinuousTimeGrid(
                                         strokeWidth = 1f
                                     )
                                 }
-                                // Right vertical divider for the column
                                 drawLine(
                                     color = zapedColors.strokeSoft200,
                                     start = Offset(size.width, 0f),
@@ -290,69 +325,62 @@ fun ContinuousTimeGrid(
                                     strokeWidth = 1f
                                 )
                             }
-                            .pointerInput(hourHeightDp) {
+                            .pointerInput(date) {
                                 detectTapGestures { offset ->
-                                    val hourHeightPxRaw = hourHeightDp.toPx()
-                                    val hours = offset.y / hourHeightPxRaw
+                                    val hours = offset.y / hourHeightAnim.value.dp.toPx()
+                                    if (hours >= 24f) return@detectTapGestures
                                     val hour = hours.toInt().coerceIn(0, 23)
-                                    val fraction = hours - hour
-                                    val minute = if (fraction >= 0.5f) 30 else 0
-                                    val clickedTime = LocalTime.of(hour, minute)
-                                    onTimeSlotClick(date, clickedTime)
+                                    val minute = if (hours - hour >= 0.5f) 30 else 0
+                                    onTimeSlotClick(date, LocalTime.of(hour, minute))
                                 }
                             }
                     ) {
-                        // Includes 120dp bottom padding to prevent overlap with bottom nav bar
-                        Box(modifier = Modifier.fillMaxWidth().height(hourHeightDp * 24 + 120.dp)) {
-                            // Render Events for this day
+                        Box(modifier = Modifier.fillMaxWidth().height(hourHeightDp * 24 + BottomInset)) {
+                            val dayStart = date.atStartOfDay()
+                            val dayEnd = dayStart.plusDays(1)
                             dayEvents.forEach { positionedEvent ->
                                 val event = positionedEvent.event
-                                val start = event.startTime.toLocalTime()
-                                val end = event.endTime.toLocalTime()
-
-                                val startMinutes = start.hour * 60 + start.minute
-                                val endMinutes = end.hour * 60 + end.minute
-                                val durationMinutes = maxOf(endMinutes - startMinutes, 15)
+                                // Clip to this day so events crossing midnight sit right on both days.
+                                val segmentStart = if (event.startTime.isAfter(dayStart)) event.startTime else dayStart
+                                val segmentEnd = if (event.endTime.isBefore(dayEnd)) event.endTime else dayEnd
+                                val startMinutes = Duration.between(dayStart, segmentStart).toMinutes()
+                                val durationMinutes = maxOf(Duration.between(segmentStart, segmentEnd).toMinutes(), 15L)
 
                                 val topOffset = hourHeightDp * (startMinutes / 60f)
                                 val height = hourHeightDp * (durationMinutes / 60f)
-
                                 val eventWidth = dayWidthDp / positionedEvent.totalColumns.toFloat()
                                 val startOffset = eventWidth * positionedEvent.columnIndex.toFloat()
 
-                                val categoryColor = event.eventCategoryColor()
-
-                                val timeFormatter = if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofPattern("hh:mm a")
-                                val timeRange = "${event.startTime.format(timeFormatter)} - ${event.endTime.format(timeFormatter)}"
+                                val isDraft = event.id.startsWith(DRAFT_EVENT_ID_PREFIX)
+                                val state = when {
+                                    isDraft -> ZapedEventState.DRAFT
+                                    !event.endTime.isAfter(now) -> ZapedEventState.PAST
+                                    else -> ZapedEventState.DEFAULT
+                                }
 
                                 ZapedEventBlock(
-                                    title = event.title,
-                                    timeRange = timeRange,
-                                    categoryColor = categoryColor,
+                                    title = event.title.ifBlank { "New event" },
+                                    timeRange = "${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}",
+                                    categoryColor = event.eventCategoryColor(),
+                                    state = state,
                                     modifier = Modifier
                                         .offset(x = startOffset, y = topOffset)
-                                        .width(eventWidth - 2.dp)
+                                        .width(eventWidth)
                                         .height(height)
                                         .padding(end = 2.dp, bottom = 2.dp)
-                                        .clickable { onEventClick(event) },
+                                        .clip(RoundedCornerShape(RadiusButton))
+                                        .clickable(enabled = !isDraft) { onEventClick(event) },
                                     isShort = height < 50.dp
                                 )
                             }
 
-                            // Current Time Indicator (Padded slightly from the left column border so the red dot tip is never cut)
                             if (isToday) {
-                                Canvas(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { clip = false }
-                                ) {
-                                    val now = LocalTime.now()
-                                    val currentTimeY = (now.hour * 60 + now.minute) / 60f * hourHeightDp.toPx()
-                                    val startPaddingPx = 6.dp.toPx()
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val minutes = now.hour * 60 + now.minute
                                     drawZapedCurrentTimeIndicator(
-                                        startX = startPaddingPx,
+                                        startX = 6.dp.toPx(),
                                         endX = size.width,
-                                        y = currentTimeY
+                                        y = minutes / 60f * hourHeightDp.toPx()
                                     )
                                 }
                             }
@@ -365,31 +393,79 @@ fun ContinuousTimeGrid(
 }
 
 @Composable
+private fun DayHeader(
+    date: LocalDate,
+    isSelected: Boolean,
+    isToday: Boolean,
+    onClick: () -> Unit,
+) {
+    val zapedColors = LocalZapedColors.current
+    val circleColor by animateColorAsState(
+        targetValue = if (isSelected) zapedColors.primaryBase else Color.Transparent,
+        label = "dayHeaderCircle",
+    )
+    val numberColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> zapedColors.textOnAccent
+            isToday -> zapedColors.primaryBase
+            else -> zapedColors.textStrong950
+        },
+        label = "dayHeaderNumber",
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(HeaderHeight)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isSelected || isToday) zapedColors.primaryBase else zapedColors.textSub600,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(circleColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                color = numberColor,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
 private fun TimeAxis(
     is24HourFormat: Boolean,
     hourHeight: Dp,
     modifier: Modifier = Modifier,
-    bottomPadding: Dp = 120.dp
+    bottomPadding: Dp = BottomInset
 ) {
     val formatter = remember(is24HourFormat) {
-        if (is24HourFormat) {
-            DateTimeFormatter.ofPattern("HH:mm")
-        } else {
-            DateTimeFormatter.ofPattern("h a")
-        }
+        DateTimeFormatter.ofPattern(if (is24HourFormat) "HH:mm" else "h a")
     }
     val zapedColors = LocalZapedColors.current
 
     Layout(
         content = {
             for (hour in 0..23) {
-                val time = LocalTime.of(hour, 0)
-                val timeString = time.format(formatter)
                 Text(
-                    text = timeString,
+                    text = LocalTime.of(hour, 0).format(formatter),
                     style = MaterialTheme.typography.bodySmall,
                     color = zapedColors.textSub600,
                     textAlign = TextAlign.End,
+                    maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = 8.dp)
@@ -401,17 +477,12 @@ private fun TimeAxis(
         val childConstraints = constraints.copy(minHeight = 0)
         val placeables = measurables.map { it.measure(childConstraints) }
         val hourHeightPx = hourHeight.toPx()
-
         val layoutHeight = (hourHeightPx * 24 + bottomPadding.toPx()).toInt()
 
         layout(constraints.maxWidth, layoutHeight) {
-            placeables.forEachIndexed { index, placeable ->
-                val hour = index
-                val y = if (hour == 0) {
-                    0f
-                } else {
-                    (hour * hourHeightPx) - (placeable.height / 2f)
-                }
+            placeables.forEachIndexed { hour, placeable ->
+                // Labels are centred on their hour line; midnight sits flush at the top.
+                val y = if (hour == 0) 0f else hour * hourHeightPx - placeable.height / 2f
                 placeable.place(x = 0, y = y.toInt())
             }
         }

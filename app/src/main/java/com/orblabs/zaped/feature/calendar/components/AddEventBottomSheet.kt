@@ -58,6 +58,8 @@ import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.RadiusButton
 import com.orblabs.zaped.theme.ZapedTypography
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -75,6 +77,7 @@ fun AddEventBottomSheet(
 ) {
     val zapedColors = LocalZapedColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetScope = rememberCoroutineScope()
 
     var title by remember { mutableStateOf(draftEvent.title) }
     var description by remember { mutableStateOf(draftEvent.description) }
@@ -291,18 +294,25 @@ fun AddEventBottomSheet(
                             if (isAllDay) 23 else endHour,
                             if (isAllDay) 59 else endMinute,
                         )
-                        onSaveEvent(
-                            draftEvent.copy(
-                                title = title,
-                                description = description,
-                                location = location,
-                                isAllDay = isAllDay,
-                                startTime = start,
-                                endTime = if (end.isBefore(start)) start else end,
-                                calendarName = selectedCalendar,
-                            )
+                        val event = draftEvent.copy(
+                            title = title,
+                            description = description,
+                            location = location,
+                            isAllDay = isAllDay,
+                            startTime = start,
+                            endTime = when {
+                                isAllDay -> end
+                                // An end time before the start means it runs past midnight.
+                                end.isBefore(start) -> end.plusDays(1)
+                                !end.isAfter(start) -> start.plusMinutes(30)
+                                else -> end
+                            },
+                            calendarName = selectedCalendar,
                         )
-                        onDismissRequest()
+                        // Let the sheet slide away before it leaves composition.
+                        sheetScope.launch { sheetState.hide() }.invokeOnCompletion {
+                            onSaveEvent(event)
+                        }
                     }
                 },
                 modifier = Modifier

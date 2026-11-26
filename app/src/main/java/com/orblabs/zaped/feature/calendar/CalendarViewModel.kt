@@ -5,30 +5,37 @@ import androidx.lifecycle.viewModelScope
 import com.orblabs.zaped.auth.model.AuthState
 import com.orblabs.zaped.auth.model.UserProfile
 import com.orblabs.zaped.auth.repository.AuthRepository
-import com.orblabs.zaped.feature.calendar.layout.EventLayoutCalculator
-import com.orblabs.zaped.data.model.Attendee
+import com.orblabs.zaped.data.model.CalendarConnection
 import com.orblabs.zaped.data.model.CalendarEvent
+import com.orblabs.zaped.data.model.ConnectedCalendar
+import com.orblabs.zaped.data.repository.CalendarConnectionRepository
+import com.orblabs.zaped.data.repository.CalendarRepository
+import com.orblabs.zaped.feature.calendar.layout.EventLayoutCalculator
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
-import com.orblabs.zaped.data.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import com.orblabs.zaped.helpers.DateHeader
 import com.orblabs.zaped.helpers.dateHeader
-import com.orblabs.zaped.data.repository.CalendarConnectionRepository
-import com.orblabs.zaped.data.repository.CalendarRepository
+import com.orblabs.zaped.network.model.NetworkError
 import com.orblabs.zaped.network.model.NetworkResult
 import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
 import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
+import com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -43,18 +50,31 @@ internal data class CalendarUiState(
     val dateHeader: DateHeader = DateHeader("", ""),
     val initials: String = "",
     val threeDayAnchor: LocalDate = LocalDate.now(),
+    /** Calendars new events can be written to. */
     val availableCalendars: List<String> = emptyList(),
+    /** Events are being fetched for the current window. */
+    val isLoading: Boolean = false,
+)
+
+private data class Selection(
+    val selectedDate: LocalDate,
+    val displayedDate: LocalDate,
+    val viewMode: CalendarViewMode,
+    val threeDayAnchor: LocalDate,
 )
 
 /**
  * Manages the calendar tab's state: date selection, view mode ([CalendarViewMode]),
  * 24-hour formatting preferences, and filtered/positioned events.
+ *
+ * Events are fetched for a window of [WINDOW_DAYS] either side of the date on screen; the
+ * window moves as the user scrolls near its edge, so any date can be browsed.
  */
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val calendarRepository: CalendarRepository,
-    calendarConnectionRepository: CalendarConnectionRepository,
+    private val calendarConnectionRepository: CalendarConnectionRepository,
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -75,121 +95,135 @@ class CalendarViewModel @Inject constructor(
     private val _events = MutableStateFlow<List<CalendarEvent>>(emptyList())
     val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
 
+    private val isLoading = MutableStateFlow(false)
+    private val connections = MutableStateFlow<List<CalendarConnection>>(emptyList())
+
+    private val messages = Channel<String>(Channel.BUFFERED)
+
+    /** Short, user-facing messages (failed saves, offline) for a snackbar. */
+    val message: Flow<String> = messages.receiveAsFlow()
+
+    private var loadJob: Job? = null
+
+    /** The window last requested; null after a failure, so the next scroll retries. */
+    private var requestedWindow: ClosedRange<LocalDate>? = null
+
+    /** Positions only depend on the events, so they aren't recomputed while scrolling. */
+    private val positionedEventsByDay: StateFlow<Map<LocalDate, List<PositionedCalendarEvent>>> = _events
+        .map { layoutByDay(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    private val selection: Flow<Selection> = combine(
+        _selectedDate,
+        _displayedDate,
+        _currentViewMode,
+        _threeDayAnchor,
+    ) { selected, displayed, mode, anchor -> Selection(selected, displayed, mode, anchor) }
+
+    private val writableCalendars: Flow<List<ConnectedCalendar>> = connections.map { list ->
+        list.filterNot { it.needsReconnect }
+            .flatMap { it.calendars }
+            .filter { it.isWritable }
+            .sortedWith(compareByDescending<ConnectedCalendar> { it.isDefault }.thenByDescending { it.isPrimary })
+    }
+
+    internal val uiState: StateFlow<CalendarUiState> = combine(
+        authRepository.authState,
+        selection,
+        combine(_events, positionedEventsByDay) { events, positioned -> events to positioned },
+        writableCalendars,
+        combine(isLoading, _is24HourFormat) { loading, is24Hour -> loading to is24Hour },
+    ) { authState, selection, (eventsList, positioned), writable, (loading, is24Hour) ->
+        val visibleDates = computeVisibleDates(
+            selection.selectedDate,
+            selection.viewMode,
+            selection.threeDayAnchor,
+        )
+        val activeEvents = eventsList.filter { event ->
+            val eventStartDate = event.startTime.toLocalDate()
+            val eventEndDate = event.endTime.toLocalDate()
+            visibleDates.any { date -> !date.isBefore(eventStartDate) && !date.isAfter(eventEndDate) }
+        }
+        CalendarUiState(
+            selectedDate = selection.selectedDate,
+            currentViewMode = selection.viewMode,
+            is24HourFormat = is24Hour,
+            events = eventsList,
+            positionedEventsByDay = positioned,
+            filteredEvents = activeEvents,
+            dateHeader = dateHeader(selection.displayedDate),
+            initials = authState.initials(),
+            threeDayAnchor = selection.threeDayAnchor,
+            availableCalendars = writable.map { it.name }.distinct().ifEmpty {
+                eventsList.map { it.calendarName }.filter { it.isNotBlank() }.distinct()
+            },
+            isLoading = loading,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CalendarUiState(dateHeader = dateHeader(LocalDate.now())),
+    )
+
     init {
         viewModelScope.launch {
             calendarRepository.events.collect { _events.value = it }
         }
         viewModelScope.launch {
-            calendarConnectionRepository.calendarsChanged.collect { loadEvents() }
+            calendarConnectionRepository.connections.collect { connections.value = it }
         }
+        viewModelScope.launch {
+            calendarConnectionRepository.calendarsChanged.collect {
+                calendarConnectionRepository.refresh()
+                loadEvents()
+            }
+        }
+        viewModelScope.launch { calendarConnectionRepository.refresh() }
         loadEvents()
     }
 
     fun loadEvents(
-        startDate: LocalDate = _displayedDate.value.minusDays(15),
-        endDate: LocalDate = _displayedDate.value.plusDays(15),
+        startDate: LocalDate = _displayedDate.value.minusDays(WINDOW_DAYS),
+        endDate: LocalDate = _displayedDate.value.plusDays(WINDOW_DAYS),
     ) {
         val safeStart = if (startDate.isAfter(endDate)) endDate else startDate
         val safeEnd = if (startDate.isAfter(endDate)) startDate else endDate
-        viewModelScope.launch {
-            when (val result = calendarRepository.refresh(safeStart, safeEnd)) {
-                is NetworkResult.Success -> {
-                    // events flow will update _events via collection below
+        loadJob?.cancel()
+        requestedWindow = safeStart..safeEnd
+        loadJob = viewModelScope.launch {
+            isLoading.value = true
+            try {
+                val result = calendarRepository.refresh(safeStart, safeEnd)
+                if (result is NetworkResult.Error) {
+                    requestedWindow = null
+                    messages.send(result.error.toMessage("Couldn't load events."))
                 }
-                is NetworkResult.Error -> {
-                    // Retain current events on error
-                }
+            } finally {
+                isLoading.value = false
             }
         }
     }
-
-    internal val uiState: StateFlow<CalendarUiState> = combine(
-        authRepository.authState,
-        _selectedDate,
-        _displayedDate,
-        _currentViewMode,
-        _events,
-    ) { authState, selectedDate, displayedDate, viewMode, eventsList ->
-        val header = dateHeader(displayedDate)
-        val userInitials = authState.initials()
-        val visibleDates = computeVisibleDates(selectedDate, viewMode)
-
-        val activeEvents = eventsList.filter { event ->
-            val eventStartDate = event.startTime.toLocalDate()
-            val eventEndDate = event.endTime.toLocalDate()
-            visibleDates.any { date ->
-                !date.isBefore(eventStartDate) && !date.isAfter(eventEndDate)
-            }
-        }
-
-        val allEventDates = eventsList.flatMap { event ->
-            val start = event.startTime.toLocalDate()
-            val end = event.endTime.toLocalDate()
-            var current = start
-            val dates = mutableListOf<LocalDate>()
-            while (!current.isAfter(end)) {
-                dates.add(current)
-                current = current.plusDays(1)
-            }
-            dates
-        }.toSet()
-
-        val datesToPosition = (visibleDates + allEventDates).toSet()
-
-        val positionedMap = datesToPosition.associateWith { date ->
-            val dayEvents = eventsList.filter { event ->
-                // All-day events live outside the timed grid: including them makes
-                // every timed event look like it overlaps and splits into columns.
-                if (event.isAllDay) return@filter false
-                val start = event.startTime.toLocalDate()
-                val end = event.endTime.toLocalDate()
-                !date.isBefore(start) && !date.isAfter(end)
-            }
-            EventLayoutCalculator.calculateLayout(dayEvents)
-        }
-
-        CalendarUiState(
-            selectedDate = selectedDate,
-            currentViewMode = viewMode,
-            is24HourFormat = _is24HourFormat.value,
-            events = eventsList,
-            positionedEventsByDay = positionedMap,
-            filteredEvents = activeEvents,
-            dateHeader = header,
-            initials = userInitials,
-            threeDayAnchor = selectedDate,
-            availableCalendars = eventsList.map { it.calendarName }.filter { it.isNotBlank() }.distinct(),
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = CalendarUiState(
-            selectedDate = LocalDate.now(),
-            currentViewMode = CalendarViewMode.SCHEDULED,
-            is24HourFormat = false,
-            events = emptyList(),
-            positionedEventsByDay = emptyMap(),
-            filteredEvents = emptyList(),
-            dateHeader = dateHeader(LocalDate.now()),
-            initials = "",
-            threeDayAnchor = LocalDate.now(),
-        ),
-    )
 
     fun selectDate(date: LocalDate) {
         _selectedDate.value = date
         _displayedDate.value = date
         _threeDayAnchor.value = date
+        ensureLoaded(date)
     }
 
     fun setDisplayedDate(date: LocalDate) {
         _displayedDate.value = date
+        ensureLoaded(date)
     }
 
     fun setViewMode(mode: CalendarViewMode) {
         _currentViewMode.value = mode
-        if (mode == CalendarViewMode.DAYS_3) {
-            _threeDayAnchor.value = _selectedDate.value
+        when (mode) {
+            CalendarViewMode.DAYS_3 -> _threeDayAnchor.value = _selectedDate.value
+            // The agenda always starts at today.
+            CalendarViewMode.SCHEDULED -> ensureLoaded(LocalDate.now())
+            CalendarViewMode.DAY_1 -> Unit
         }
     }
 
@@ -201,25 +235,32 @@ class CalendarViewModel @Inject constructor(
 
     fun addEvent(event: CalendarEvent) {
         val resolvedCalendarId = event.calendarId.takeIf { it.isNotBlank() }
+            ?: connections.value.flatMap { it.calendars }
+                .firstOrNull { it.isWritable && it.name == event.calendarName }?.id
             ?: _events.value.firstOrNull { it.calendarName == event.calendarName && it.calendarId.isNotBlank() }?.calendarId
+        val zone = ZoneId.systemDefault()
+        val startDay = event.startTime.toLocalDate()
+        // All-day ranges are end-exclusive: a one-day event ends the next day.
+        val endDay = event.endTime.toLocalDate().let { if (it.isAfter(startDay)) it else startDay.plusDays(1) }
         val request = CreateCalendarEventRequest(
             title = event.title,
             description = event.description.takeIf { it.isNotBlank() },
             location = event.location.takeIf { it.isNotBlank() },
             calendarId = resolvedCalendarId,
-            times = CalendarEventTimesDto(
-                startsAt = if (!event.isAllDay) event.startTime.atZone(ZoneId.systemDefault()).toInstant().toString() else null,
-                endsAt = if (!event.isAllDay) event.endTime.atZone(ZoneId.systemDefault()).toInstant().toString() else null,
-                timeZone = ZoneId.systemDefault().id,
-                startDate = if (event.isAllDay) event.startTime.toLocalDate().toString() else null,
-                endDate = if (event.isAllDay) event.endTime.toLocalDate().toString() else null,
-            )
+            times = if (event.isAllDay) {
+                CalendarEventTimesDto(startDate = startDay.toString(), endDate = endDay.toString())
+            } else {
+                CalendarEventTimesDto(
+                    startsAt = event.startTime.atZone(zone).toInstant().toString(),
+                    endsAt = event.endTime.atZone(zone).toInstant().toString(),
+                    timeZone = zone.id,
+                )
+            },
         )
         viewModelScope.launch {
             val result = calendarRepository.createEvent(request)
             if (result is NetworkResult.Error) {
-                // Reload to restore server state on failure
-                loadEvents()
+                messages.send(result.error.toMessage("Couldn't create the event. Try again."))
             }
         }
     }
@@ -234,23 +275,67 @@ class CalendarViewModel @Inject constructor(
 
     fun updateRsvpStatus(eventId: String, responseStatus: String) {
         viewModelScope.launch {
-            val request = com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest(
-                responseStatus = responseStatus
-            )
+            val request = UpdateCalendarEventRequest(responseStatus = responseStatus)
             val result = calendarRepository.updateEvent(eventId, request)
             if (result is NetworkResult.Error) {
+                messages.send(result.error.toMessage("Couldn't update your response. Try again."))
                 loadEvents()
             }
         }
     }
 
+    /** Moves the fetch window once [date] gets within [WINDOW_MARGIN_DAYS] of its edge. */
+    private fun ensureLoaded(date: LocalDate) {
+        val window = requestedWindow
+        val inside = window != null &&
+            !date.isBefore(window.start.plusDays(WINDOW_MARGIN_DAYS)) &&
+            !date.isAfter(window.endInclusive.minusDays(WINDOW_MARGIN_DAYS))
+        if (!inside) loadEvents(date.minusDays(WINDOW_DAYS), date.plusDays(WINDOW_DAYS))
+    }
+
+    private fun NetworkError.toMessage(fallback: String): String = when (this) {
+        NetworkError.NetworkUnavailable -> "You're offline. Check your connection."
+        is NetworkError.HttpError -> serverMessage() ?: fallback
+        else -> fallback
+    }
+
+    /** oRPC 4xx errors carry a readable `message`, e.g. "This calendar is read-only". */
+    private fun NetworkError.HttpError.serverMessage(): String? {
+        if (statusCode !in 400..499) return null
+        return Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(message)?.groupValues?.get(1)
+            ?.takeIf { it.length < 120 }
+    }
+
     companion object {
+        /** Days fetched either side of the date on screen; the API allows 62 in total. */
+        private const val WINDOW_DAYS = 30L
+        private const val WINDOW_MARGIN_DAYS = 7L
+
         fun computeVisibleDates(selectedDate: LocalDate, mode: CalendarViewMode, threeDayAnchor: LocalDate = selectedDate): List<LocalDate> {
             return when (mode) {
                 CalendarViewMode.DAY_1 -> listOf(selectedDate)
                 CalendarViewMode.DAYS_3 -> (0L..2L).map { threeDayAnchor.plusDays(it) }
                 CalendarViewMode.SCHEDULED -> (0L..13L).map { selectedDate.plusDays(it) }
             }
+        }
+
+        /**
+         * Timed events per day they cover, laid out into overlap columns. All-day events live
+         * outside the timed grid: including them makes every timed event look like it overlaps.
+         */
+        private fun layoutByDay(events: List<CalendarEvent>): Map<LocalDate, List<PositionedCalendarEvent>> {
+            val byDay = HashMap<LocalDate, MutableList<CalendarEvent>>()
+            for (event in events) {
+                if (event.isAllDay || !event.endTime.isAfter(event.startTime)) continue
+                var day = event.startTime.toLocalDate()
+                // An event ending exactly at midnight doesn't spill into the next day.
+                val lastDay = event.endTime.minusNanos(1).toLocalDate()
+                while (!day.isAfter(lastDay)) {
+                    byDay.getOrPut(day) { mutableListOf() }.add(event)
+                    day = day.plusDays(1)
+                }
+            }
+            return byDay.mapValues { (_, dayEvents) -> EventLayoutCalculator.calculateLayout(dayEvents) }
         }
     }
 }
@@ -277,5 +362,3 @@ private fun UserProfile.initials(): String {
     }
     return raw.uppercase()
 }
-
-
