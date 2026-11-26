@@ -61,6 +61,7 @@ fun SignUpScreen(
     onNavigateToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     onInputChanged: () -> Unit = {},
+    errorKey: Long = 0,
 ) {
     val zc = LocalZapedColors.current
     val context = LocalContext.current
@@ -71,11 +72,8 @@ fun SignUpScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var validationError by remember { mutableStateOf<String?>(null) }
-
     // Editing any field means the last error no longer applies.
     fun inputChanged() {
-        validationError = null
         googleError = null
         onInputChanged()
     }
@@ -86,7 +84,7 @@ fun SignUpScreen(
         val trimmedName = name.trim()
         val trimmedEmail = email.trim()
 
-        validationError = when {
+        val validationError = when {
             trimmedName.isEmpty() -> "Please enter your name"
             trimmedEmail.isEmpty() -> "Please enter your email address"
             !EmailValidator.isValid(trimmedEmail) -> "Please enter a valid email address"
@@ -94,7 +92,10 @@ fun SignUpScreen(
             password.length < 6 -> "Password must be at least 6 characters long"
             else -> null
         }
-        if (validationError == null) {
+        if (validationError != null) {
+            // Shown on every tap, even when it's the same message as last time.
+            showAuthToast(context, validationError)
+        } else {
             googleError = null
             onSignUp(trimmedName, trimmedEmail, password)
         }
@@ -102,8 +103,7 @@ fun SignUpScreen(
 
 
 
-    // One inline message for every kind of failure, shown above the form.
-    val shownError = validationError ?: errorMessage ?: googleError?.let(::formatUserFriendlyError)
+    AuthErrorToast(message = errorMessage ?: googleError?.let(::formatUserFriendlyError), key = errorKey)
 
     Column(
         modifier = modifier
@@ -135,8 +135,6 @@ fun SignUpScreen(
                 textAlign = TextAlign.Center
             )
         }
-
-        AuthErrorText(message = shownError)
 
         // Input Fields
         Column(

@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 data class AuthFormState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    /** Changes with every failure, so the same message twice still shows twice. */
+    val errorId: Long = 0,
 )
 
 /**
@@ -22,8 +24,13 @@ internal suspend fun MutableStateFlow<AuthFormState>.runAuth(
     authRepository: AuthRepository,
     action: suspend () -> Unit,
 ) {
-    value = AuthFormState(isLoading = true)
+    val previousErrorId = value.errorId
+    value = AuthFormState(isLoading = true, errorId = previousErrorId)
     action()
     val error = (authRepository.authState.value as? AuthState.Error)?.message
-    value = AuthFormState(isLoading = false, error = error?.let(::formatUserFriendlyError))
+    value = AuthFormState(
+        isLoading = false,
+        error = error?.let(::formatUserFriendlyError),
+        errorId = if (error != null) previousErrorId + 1 else previousErrorId,
+    )
 }

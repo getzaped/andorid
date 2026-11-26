@@ -43,7 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +68,6 @@ import com.orblabs.zaped.components.ZapedAiChatBubbleMe
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.RadiusButton
 import com.orblabs.zaped.theme.ZapedTypography
-import kotlinx.coroutines.launch
 
 private val Suggestions = listOf(
     "What's on my calendar today?",
@@ -91,7 +89,6 @@ fun AskAiModal(
     val zc = LocalZapedColors.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     var composerText by rememberSaveable { mutableStateOf("") }
 
     fun send(text: String) {
@@ -117,9 +114,6 @@ fun AskAiModal(
             ChatHeader(
                 showNewChat = uiState.messages.isNotEmpty(),
                 onNewChat = viewModel::newChat,
-                onClose = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                },
             )
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -153,12 +147,12 @@ fun AskAiModal(
 private fun ChatHeader(
     showNewChat: Boolean,
     onNewChat: () -> Unit,
-    onClose: () -> Unit,
 ) {
     val zc = LocalZapedColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // The sheet closes by swiping down, tapping outside or going back.
             .padding(start = 20.dp, end = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -180,21 +174,6 @@ private fun ChatHeader(
             TextButton(onClick = onNewChat, contentPadding = PaddingValues(horizontal = 10.dp)) {
                 Text("New chat", style = ZapedTypography.labelLarge, color = zc.textSub600)
             }
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(zc.bgWeak50)
-                .clickable(onClickLabel = "Close", onClick = onClose),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = CloseIcon,
-                contentDescription = "Close",
-                tint = zc.textSub600,
-                modifier = Modifier.size(14.dp),
-            )
         }
     }
 }
@@ -458,15 +437,6 @@ private fun SuggestionChip(text: String, onClick: () -> Unit) {
 }
 
 // --- Icons ---
-
-private val CloseIcon: ImageVector by lazy {
-    ImageVector.Builder("Close", 24.dp, 24.dp, 24f, 24f).apply {
-        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-            moveTo(6f, 6f); lineTo(18f, 18f)
-            moveTo(18f, 6f); lineTo(6f, 18f)
-        }
-    }.build()
-}
 
 private val TaskIcon: ImageVector by lazy {
     ImageVector.Builder("Task", 24.dp, 24.dp, 24f, 24f).apply {
