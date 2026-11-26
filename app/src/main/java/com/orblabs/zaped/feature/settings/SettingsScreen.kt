@@ -25,7 +25,7 @@ import com.orblabs.zaped.data.model.CalendarAccessRole
 import com.orblabs.zaped.data.model.CalendarConnection
 import com.orblabs.zaped.data.model.CalendarConnectionStatus
 import com.orblabs.zaped.data.model.ConnectedCalendar
-import com.orblabs.zaped.feature.calendar.model.parseCalendarColor
+import com.orblabs.zaped.data.model.parseCalendarColor
 import java.time.Instant
 
 /** Status green for an active connection; the theme has no success token yet. */
