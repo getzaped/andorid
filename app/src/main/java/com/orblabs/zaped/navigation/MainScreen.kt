@@ -3,7 +3,7 @@ package com.orblabs.zaped.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +36,7 @@ fun MainScreen(
     var askAiModalOpen by rememberSaveable { mutableStateOf(false) }
     var selectedSection by rememberSaveable { mutableStateOf(ZapedSection.CALENDAR) }
 
-    Box(modifier = modifier.fillMaxSize().systemBarsPadding()) {
+    Box(modifier = modifier.fillMaxSize()) {
         when (selectedSection) {
             ZapedSection.CALENDAR -> CalendarScreen(
                 onOpenSettings = onOpenSettings,
@@ -59,6 +59,7 @@ fun MainScreen(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(bottom = 16.dp, start = 32.dp, end = 32.dp),
         )
     }

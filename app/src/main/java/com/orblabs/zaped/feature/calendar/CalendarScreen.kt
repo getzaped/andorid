@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -93,7 +94,7 @@ private fun CalendarContent(
             ZapedTopBar(
                 title = uiState.dateHeader.title,
                 subtitle = uiState.dateHeader.subtitle,
-                modifier = Modifier.onSizeChanged { topBarHeightPx = it.height },
+                modifier = Modifier.statusBarsPadding().onSizeChanged { topBarHeightPx = it.height },
             ) {
                 CalendarViewMenuTrigger(
                     currentMode = uiState.currentViewMode,
@@ -216,7 +217,7 @@ private fun CalendarContent(
                     showViewMenu = false
                     showMonthView = true
                 },
-                onOpenProfile = {
+                onOpenSettings = {
                     showViewMenu = false
                     onOpenSettings()
                 },

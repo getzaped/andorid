@@ -47,13 +47,6 @@ import com.orblabs.zaped.theme.zapedShadow
 /** Height of the collapsed view menu trigger, used to anchor the dropdown. */
 internal val CalendarViewMenuTriggerHeight = 48.dp
 
-// Fixed dark palette from the calendar-view dropdown design. Unlike the
-// adaptive semantic tokens, this surface stays dark in both themes.
-private val MenuSurface = Color(0xFF1B1B1B)
-private val MenuSelectedSurface = Color(0xFF282828)
-private val MenuIcon = Color(0xFF5C5C5C)
-private val MenuBorder = Color(0xFF5C5C5C)
-
 /**
  * Collapsed trigger for [CalendarViewMenu].
  *
@@ -72,12 +65,14 @@ internal fun CalendarViewMenuTrigger(
         label = "calendar-menu-chevron",
     )
 
+    val zc = LocalZapedColors.current
+
     Row(
         modifier = modifier
             .widthIn(min = 150.dp)
             .height(CalendarViewMenuTriggerHeight)
             .clip(RoundedCornerShape(RadiusInput))
-            .background(MenuSurface)
+            .background(zc.bgWhite0)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp)
             .semantics {
@@ -89,19 +84,19 @@ internal fun CalendarViewMenuTrigger(
         Icon(
             imageVector = CalendarScheduledIcon,
             contentDescription = null,
-            tint = MenuIcon,
+            tint = zc.textSub600,
             modifier = Modifier.size(20.dp),
         )
         Text(
             text = currentMode.triggerLabel(),
             style = ZapedTypography.titleMedium,
-            color = Color.White,
+            color = zc.textStrong950,
             maxLines = 1,
         )
         Icon(
             imageVector = ChevronDownIcon,
             contentDescription = null,
-            tint = Color.White,
+            tint = zc.textStrong950,
             modifier = Modifier
                 .size(20.dp)
                 .graphicsLayer { rotationZ = chevronRotation },
@@ -118,20 +113,20 @@ internal fun CalendarViewMenu(
     currentMode: CalendarViewMode,
     onModeSelected: (CalendarViewMode) -> Unit,
     onPickDate: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zc = LocalZapedColors.current
     val shape = RoundedCornerShape(RadiusModal)
 
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
+    CompositionLocalProvider(LocalContentColor provides zc.textStrong950) {
         Column(
             modifier = modifier
                 .width(240.dp)
                 .zapedShadow(zc.shadowMd, shape)
                 .clip(shape)
-                .background(MenuSurface)
-                .border(1.5.dp, MenuBorder, shape)
+                .background(zc.bgWhite0)
+                .border(1.5.dp, zc.strokeSoft200, shape)
                 .padding(12.dp),
         ) {
             CalendarViewMenuRow(
@@ -156,13 +151,13 @@ internal fun CalendarViewMenu(
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 12.dp),
                 thickness = 1.dp,
-                color = MenuBorder.copy(alpha = 0.4f),
+                color = zc.strokeSoft200,
             )
             CalendarViewMenuRow(
-                label = "Profile",
+                label = "Settings",
                 icon = ProfileIcon,
                 selected = false,
-                onClick = onOpenProfile,
+                onClick = onOpenSettings,
             )
         }
     }
@@ -176,12 +171,13 @@ private fun CalendarViewMenuRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val zc = LocalZapedColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(RadiusInput))
-            .background(if (selected) MenuSelectedSurface else Color.Transparent)
+            .background(if (selected) zc.bgSoft200 else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -190,13 +186,13 @@ private fun CalendarViewMenuRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MenuIcon,
+            tint = zc.textSub600,
             modifier = Modifier.size(20.dp),
         )
         Text(
             text = label,
             style = ZapedTypography.titleLarge,
-            color = Color.White,
+            color = zc.textStrong950,
             maxLines = 1,
         )
     }
@@ -323,12 +319,14 @@ private fun ImageVector.Builder.menuStroke(
     )
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFF7F7F7)
+@Preview
 @Composable
 private fun CalendarViewMenuPreview() {
     ZapedTheme {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier
+                .background(LocalZapedColors.current.bgWeak50)
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             horizontalAlignment = Alignment.End,
         ) {
@@ -341,7 +339,7 @@ private fun CalendarViewMenuPreview() {
                 currentMode = CalendarViewMode.SCHEDULED,
                 onModeSelected = {},
                 onPickDate = {},
-                onOpenProfile = {},
+                onOpenSettings = {},
             )
         }
     }

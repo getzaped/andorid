@@ -140,7 +140,13 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
 
             entry<MainNavKey.Settings> {
                 val viewModel: SettingsViewModel = hiltViewModel()
-                SettingsScreen(onLogout = viewModel::logout)
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    uiState = uiState,
+                    onThemeChange = viewModel::updateTheme,
+                    onBack = { backStack.removeAt(backStack.lastIndex) },
+                    onLogout = viewModel::logout
+                )
             }
         },
     )

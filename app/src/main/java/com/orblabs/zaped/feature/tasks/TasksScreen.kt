@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -290,7 +291,7 @@ private fun TasksContent(
         ZapedTopBar(
             title = "Tasks",
             subtitle = subtitleText,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 4.dp),
         ) {
             AddTaskButton(onClick = { showAddSheet = true })
         }
