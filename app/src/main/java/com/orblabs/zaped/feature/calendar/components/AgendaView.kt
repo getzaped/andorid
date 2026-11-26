@@ -36,13 +36,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orblabs.zaped.feature.calendar.model.CalendarEvent
-import com.orblabs.zaped.feature.calendar.model.EventCategory
+import com.orblabs.zaped.data.model.CalendarEvent
+import com.orblabs.zaped.data.model.eventCategoryColor
+import com.orblabs.zaped.data.model.selectUpNextEvent
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.components.ZapedEventBlock
 import com.orblabs.zaped.components.ZapedUpNextCard
 import com.orblabs.zaped.components.ZapedCurrentTimeIndicator
-import com.orblabs.zaped.theme.ZapedCategoryColor
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -101,19 +101,12 @@ fun AgendaView(
                     AgendaDateHeader(date = date)
                 }
 
-                // If today, show "Up Next" card if there is an upcoming event
+                // If today, show "Up Next" card for the next timed event.
                 if (isToday) {
-                    val nextEvent = sortedEvents.firstOrNull { it.endTime.isAfter(now) }
+                    val nextEvent = selectUpNextEvent(sortedEvents, now)
                     if (nextEvent != null) {
                         item(key = "up_next_${date}") {
-                            val zc = LocalZapedColors.current
-                            val categoryColor = when (nextEvent.category) {
-                                EventCategory.WORK -> zc.categories.work
-                                EventCategory.FOCUS -> zc.categories.focus
-                                EventCategory.MEETING -> zc.categories.meeting
-                                EventCategory.HEALTH -> zc.categories.health
-                                EventCategory.PERSONAL -> zc.categories.personal
-                            }
+                            val categoryColor = nextEvent.eventCategoryColor()
                             val timeFormatter = if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofPattern("h:mm a")
                             val startTimeStr = nextEvent.startTime.format(timeFormatter)
                             val endTimeStr = nextEvent.endTime.format(timeFormatter)
@@ -164,13 +157,7 @@ fun AgendaView(
 
                         item(key = "event_${event.id}") {
                             val zc = LocalZapedColors.current
-                            val categoryColor = when (event.category) {
-                                EventCategory.WORK -> zc.categories.work
-                                EventCategory.FOCUS -> zc.categories.focus
-                                EventCategory.MEETING -> zc.categories.meeting
-                                EventCategory.HEALTH -> zc.categories.health
-                                EventCategory.PERSONAL -> zc.categories.personal
-                            }
+                            val categoryColor = event.eventCategoryColor()
                             val timeFormatter = if (is24HourFormat) {
                                 DateTimeFormatter.ofPattern("HH:mm")
                             } else {
@@ -178,7 +165,7 @@ fun AgendaView(
                             }
                             val startTimeStr = event.startTime.format(timeFormatter)
                             val endTimeStr = event.endTime.format(timeFormatter)
-                            val timeRange = "$startTimeStr - $endTimeStr"
+                            val timeRange = if (event.isAllDay) "All day" else "$startTimeStr - $endTimeStr"
 
                             Row(
                                 modifier = Modifier
@@ -187,10 +174,14 @@ fun AgendaView(
                                     .padding(horizontal = 16.dp, vertical = 3.dp),
                             ) {
                                 // Left column for time
-                                val timeString = event.startTime.format(
-                                    if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm") 
-                                    else DateTimeFormatter.ofPattern("hh:mm\na")
-                                )
+                                val timeString = if (event.isAllDay) {
+                                    "All day"
+                                } else {
+                                    event.startTime.format(
+                                        if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm")
+                                        else DateTimeFormatter.ofPattern("hh:mm\na")
+                                    )
+                                }
 
                                 Text(
                                     text = timeString,
@@ -256,13 +247,13 @@ private fun AgendaDateHeader(date: LocalDate) {
                     Text(
                         text = dayOfWeek.uppercase(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = zapedColors.textWhite0,
+                        color = zapedColors.textOnAccent,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = dayOfMonth,
                         style = MaterialTheme.typography.titleMedium,
-                        color = zapedColors.textWhite0,
+                        color = zapedColors.textOnAccent,
                         fontWeight = FontWeight.Bold
                     )
                 }

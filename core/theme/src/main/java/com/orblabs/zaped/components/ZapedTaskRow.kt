@@ -51,8 +51,8 @@ fun ZapedTaskRow(
             onCheckedChange = onCheckedChange,
             colors = CheckboxDefaults.colors(
                 checkedColor = zc.primaryBase,
-                uncheckedColor = zc.strokeSoft200,
-                checkmarkColor = zc.textWhite0,
+                uncheckedColor = zc.strokeSub300,
+                checkmarkColor = zc.textOnAccent,
             ),
             modifier = Modifier.padding(top = 2.dp)
         )

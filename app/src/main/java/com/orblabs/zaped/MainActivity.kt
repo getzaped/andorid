@@ -22,9 +22,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             ZapedTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ZapedApp(modifier = Modifier.padding(innerPadding))
-                }
+                ZapedApp(modifier = Modifier.fillMaxSize())
             }
         }
     }

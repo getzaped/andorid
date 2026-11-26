@@ -113,7 +113,7 @@ fun MonthCalendarView(
                                         Text(
                                             text = currentDay.toString(),
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = if (isSelected) zapedColors.textWhite0
+                                            color = if (isSelected) zapedColors.textOnAccent
                                                     else if (isToday) zapedColors.primaryBase
                                                     else zapedColors.textStrong950,
                                             fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal

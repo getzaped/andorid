@@ -53,7 +53,7 @@ fun ViewModeSelector(
             }
 
             val pillBg = if (isSelected) zapedColors.primaryBase else androidx.compose.ui.graphics.Color.Transparent
-            val textColor = if (isSelected) zapedColors.textWhite0 else zapedColors.textSub600
+            val textColor = if (isSelected) zapedColors.textOnAccent else zapedColors.textSub600
 
             Box(
                 modifier = Modifier

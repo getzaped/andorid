@@ -1,6 +1,6 @@
 package com.orblabs.zaped.feature.calendar.layout
 
-import com.orblabs.zaped.feature.calendar.model.CalendarEvent
+import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import java.time.Duration
 
