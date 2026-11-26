@@ -13,6 +13,7 @@ import com.orblabs.zaped.data.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import com.orblabs.zaped.helpers.DateHeader
 import com.orblabs.zaped.helpers.dateHeader
+import com.orblabs.zaped.data.repository.CalendarConnectionRepository
 import com.orblabs.zaped.data.repository.CalendarRepository
 import com.orblabs.zaped.network.model.NetworkResult
 import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
@@ -53,6 +54,7 @@ internal data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val calendarRepository: CalendarRepository,
+    calendarConnectionRepository: CalendarConnectionRepository,
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -76,6 +78,9 @@ class CalendarViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             calendarRepository.events.collect { _events.value = it }
+        }
+        viewModelScope.launch {
+            calendarConnectionRepository.calendarsChanged.collect { loadEvents() }
         }
         loadEvents()
     }

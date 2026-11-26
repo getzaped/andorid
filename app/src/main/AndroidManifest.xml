@@ -18,6 +18,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Zaped"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -30,6 +31,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <!-- Must match the server's CALENDAR_APP_RETURN_URL (zaped://integrations/google). -->
+                <data android:scheme="zaped" android:host="integrations" android:path="/google" />
                 <data android:scheme="com.orblabs.zaped" android:host="integrations" android:path="/google" />
             </intent-filter>
         </activity>

@@ -5,8 +5,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +23,7 @@ import com.orblabs.zaped.feature.auth.SignInViewModel
 import com.orblabs.zaped.feature.auth.SignUpScreen
 import com.orblabs.zaped.feature.auth.SignUpViewModel
 import com.orblabs.zaped.feature.auth.WelcomeScreen
+import com.orblabs.zaped.feature.settings.SettingsEffect
 import com.orblabs.zaped.feature.settings.SettingsScreen
 import com.orblabs.zaped.feature.settings.SettingsViewModel
 
@@ -35,12 +39,21 @@ import com.orblabs.zaped.feature.settings.SettingsViewModel
 fun ZapedApp(modifier: Modifier = Modifier) {
     val rootViewModel: RootViewModel = hiltViewModel()
     val authState by rootViewModel.authState.collectAsStateWithLifecycle()
+    val hasCalendarConnectReturn by rootViewModel.hasCalendarConnectReturn.collectAsStateWithLifecycle()
 
-    ZapedNavHost(authState = authState, modifier = modifier)
+    ZapedNavHost(
+        authState = authState,
+        hasCalendarConnectReturn = hasCalendarConnectReturn,
+        modifier = modifier,
+    )
 }
 
 @Composable
-private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
+private fun ZapedNavHost(
+    authState: AuthState,
+    hasCalendarConnectReturn: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val backStack = rememberNavBackStack(startDestination(authState))
 
     // Swap the whole stack on auth flow changes (login/logout), following the
@@ -58,6 +71,17 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
             }
 
             else -> Unit
+        }
+    }
+
+    // Back from Google's consent screen: Settings finishes the connection, so make sure
+    // it is on screen (the app may have been relaunched onto the calendar by the link).
+    LaunchedEffect(authState, hasCalendarConnectReturn) {
+        if (authState is AuthState.Authenticated &&
+            hasCalendarConnectReturn &&
+            backStack.lastOrNull() != MainNavKey.Settings
+        ) {
+            backStack.add(MainNavKey.Settings)
         }
     }
 
@@ -141,11 +165,27 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
             entry<MainNavKey.Settings> {
                 val viewModel: SettingsViewModel = hiltViewModel()
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val uriHandler = LocalUriHandler.current
+                val snackbarHostState = remember { SnackbarHostState() }
+                LaunchedEffect(viewModel) {
+                    viewModel.effect.collect { effect ->
+                        when (effect) {
+                            is SettingsEffect.OpenUrl -> {
+                                val opened = runCatching { uriHandler.openUri(effect.url) }.isSuccess
+                                if (!opened) snackbarHostState.showSnackbar("Couldn't open the browser.")
+                            }
+                            is SettingsEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                        }
+                    }
+                }
                 SettingsScreen(
                     uiState = uiState,
                     onThemeChange = viewModel::updateTheme,
+                    onConnectGoogleCalendar = viewModel::connectGoogleCalendar,
+                    onRetryIntegrations = viewModel::loadConnections,
                     onBack = { backStack.removeAt(backStack.lastIndex) },
-                    onLogout = viewModel::logout
+                    onLogout = viewModel::logout,
+                    snackbarHostState = snackbarHostState,
                 )
             }
         },
