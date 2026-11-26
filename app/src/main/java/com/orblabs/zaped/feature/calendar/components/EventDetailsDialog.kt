@@ -1,6 +1,8 @@
 package com.orblabs.zaped.feature.calendar.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,21 +10,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -30,43 +39,78 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.data.model.Attendee
 import com.orblabs.zaped.data.model.CalendarEvent
+import com.orblabs.zaped.data.model.parseCalendarColor
 import com.orblabs.zaped.theme.LocalZapedColors
+import com.orblabs.zaped.theme.RadiusButton
 import com.orblabs.zaped.theme.ZapedTypography
+import androidx.compose.foundation.border
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
+/** RSVP values as the API stores and accepts them. */
+object RsvpStatus {
+    const val ACCEPTED = "ACCEPTED"
+    const val TENTATIVE = "TENTATIVE"
+    const val DECLINED = "DECLINED"
+}
+
+/**
+ * Event details. RSVP is only offered when the user is a guest; the chosen answer shows
+ * straight away and the sheet stays open, so it's clear the tap registered. Edit and
+ * delete are offered when the server says the user may change the event.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventDetailsDialog(
     event: CalendarEvent,
     onDismiss: () -> Unit,
     onRsvp: (String) -> Unit,
+    is24HourFormat: Boolean = false,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit = {},
 ) {
     val zapedColors = LocalZapedColors.current
+    val uriHandler = LocalUriHandler.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val eventColor = parseCalendarColor(event.colorHex) ?: zapedColors.primaryBase
+    var chosenResponse by remember(event.id) { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val sheetScope = rememberCoroutineScope()
 
-    val eventColor = rememberColor(event.colorHex) ?: zapedColors.primaryBase
+    // Slide the sheet away before handing over, so it doesn't vanish abruptly.
+    fun closeThen(action: () -> Unit) {
+        sheetScope.launch { sheetState.hide() }.invokeOnCompletion { action() }
+    }
+    val response = chosenResponse ?: event.responseStatus
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = zapedColors.bgWhite0,
         contentColor = zapedColors.textStrong950,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Header: colored bar, Title, Time
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
+            // Header: coloured bar, title, when
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
@@ -76,76 +120,80 @@ fun EventDetailsDialog(
                         .background(eventColor)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = event.title,
                         style = ZapedTypography.titleLarge,
                         color = zapedColors.textStrong950,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-
-                    val dateFormatter = DateTimeFormatter.ofPattern("EEE dd MMM")
-                    val timeFormatter = DateTimeFormatter.ofPattern("h:mm a")
-                    val dateText = event.startTime.format(dateFormatter)
-                    val startText = event.startTime.format(timeFormatter)
-                    val endText = event.endTime.format(timeFormatter)
-
-                    val timeString = if (event.isAllDay) {
-                        dateText
-                    } else {
-                        "$dateText · $startText – $endText"
-                    }
-
                     Text(
-                        text = timeString,
+                        text = whenLabel(event, is24HourFormat),
                         style = ZapedTypography.bodyMedium,
                         color = zapedColors.textSub600
                     )
                 }
             }
 
-            // Attendees section
-            if (event.attendees.isNotEmpty()) {
-                val acceptedCount = event.attendees.count { it.responseStatus == "accepted" }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = GroupsIcon,
-                        contentDescription = null,
-                        tint = zapedColors.textSub600,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
+            event.conferenceUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(RadiusButton))
+                        .background(zapedColors.primaryAlpha10)
+                        .clickable(role = Role.Button) { runCatching { uriHandler.openUri(url) } }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "${event.attendees.size} guests · $acceptedCount yes",
+                        text = "Join video call",
+                        style = ZapedTypography.labelLarge,
+                        color = zapedColors.primaryBase,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = OpenInNewIcon,
+                        contentDescription = null,
+                        tint = zapedColors.primaryBase,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (event.location.isNotBlank()) {
+                DetailRow(icon = LocationPinIcon) {
+                    Text(
+                        text = event.location,
+                        style = ZapedTypography.bodyMedium,
+                        color = zapedColors.textStrong950,
+                    )
+                }
+            }
+
+            if (event.attendees.isNotEmpty()) {
+                val yesCount = event.attendees.count { it.responseStatus == RsvpStatus.ACCEPTED }
+                DetailRow(icon = GroupsIcon) {
+                    Text(
+                        text = "${event.attendees.size} guests · $yesCount yes",
                         style = ZapedTypography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = zapedColors.textStrong950
                     )
                 }
-
                 Column(
                     modifier = Modifier.padding(start = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    event.attendees.forEach { attendee ->
-                        AttendeeRow(attendee = attendee)
-                    }
+                    event.attendees
+                        .sortedWith(compareByDescending<Attendee> { it.isOrganizer }.thenByDescending { it.isSelf })
+                        .forEach { attendee -> AttendeeRow(attendee = attendee) }
                 }
             }
 
-            // Description
             if (event.description.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = NotesIcon,
-                        contentDescription = null,
-                        tint = zapedColors.textSub600,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
+                DetailRow(icon = NotesIcon) {
                     Text(
                         text = event.description,
                         style = ZapedTypography.bodyMedium,
@@ -154,15 +202,7 @@ fun EventDetailsDialog(
                 }
             }
 
-            // Calendar Name / Owner
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = EventIcon,
-                    contentDescription = null,
-                    tint = zapedColors.textSub600,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
+            DetailRow(icon = EventIcon) {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -171,66 +211,184 @@ fun EventDetailsDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = event.calendarName.ifBlank { "Unknown calendar" },
+                    text = event.calendarName.ifBlank { "Calendar" },
                     style = ZapedTypography.bodyMedium,
                     color = zapedColors.textStrong950
                 )
             }
 
-            val showActions = !event.isAllDay || event.conferenceUrl != null
-            if (showActions) {
+            if (event.canRespond) {
                 HorizontalDivider(color = zapedColors.strokeSoft200, thickness = 1.dp)
-
-                // Bottom actions (RSVP + Link)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (!event.isAllDay) {
-                        Text(
-                            text = "Going?",
-                            style = ZapedTypography.bodyMedium,
-                            color = zapedColors.textSub600
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!event.isAllDay) {
-                            RsvpButton("Yes", event.responseStatus == "accepted") { onRsvp("accepted") }
-                            RsvpButton("No", event.responseStatus == "declined") { onRsvp("declined") }
-                            RsvpButton("Maybe", event.responseStatus == "tentative") { onRsvp("tentative") }
-                        }
-
-                        if (event.conferenceUrl != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = OpenInNewIcon,
-                                contentDescription = "Open video call",
-                                tint = zapedColors.textSub600,
-                                modifier = Modifier.size(20.dp)
-                            )
+                    Text(
+                        text = "Going?",
+                        style = ZapedTypography.bodyMedium,
+                        color = zapedColors.textSub600,
+                        modifier = Modifier.weight(1f),
+                    )
+                    listOf(
+                        "Yes" to RsvpStatus.ACCEPTED,
+                        "No" to RsvpStatus.DECLINED,
+                        "Maybe" to RsvpStatus.TENTATIVE,
+                    ).forEach { (label, status) ->
+                        RsvpButton(label, selected = response == status) {
+                            if (response != status) {
+                                chosenResponse = status
+                                onRsvp(status)
+                            }
                         }
                     }
                 }
             }
+
+            if (event.isEditable) {
+                HorizontalDivider(color = zapedColors.strokeSoft200, thickness = 1.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SheetAction(
+                        text = "Edit",
+                        color = zapedColors.textStrong950,
+                        modifier = Modifier.weight(1f),
+                        onClick = { closeThen(onEdit) },
+                    )
+                    SheetAction(
+                        text = "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                        onClick = { confirmDelete = true },
+                    )
+                }
+            }
         }
+    }
+
+    if (confirmDelete) {
+        DeleteConfirmDialog(
+            event = event,
+            onDismiss = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                closeThen(onDelete)
+            },
+        )
+    }
+}
+
+
+@Composable
+private fun DeleteConfirmDialog(
+    event: CalendarEvent,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val zapedColors = LocalZapedColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = zapedColors.bgWhite0,
+        title = { Text("Delete this event?", style = ZapedTypography.titleMedium) },
+        text = {
+            Text(
+                text = if (event.attendees.any { !it.isSelf }) {
+                    "It will be removed from Google Calendar and guests will be notified."
+                } else {
+                    "It will be removed from Google Calendar."
+                },
+                style = ZapedTypography.bodyMedium,
+                color = zapedColors.textSub600,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Delete", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = zapedColors.textSub600)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SheetAction(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val shape = RoundedCornerShape(RadiusButton)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .border(1.dp, zapedColors.strokeSoft200, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, style = ZapedTypography.labelLarge, color = color)
+    }
+}
+
+private fun whenLabel(event: CalendarEvent, is24HourFormat: Boolean): String {
+    val dateFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
+    val timeFormatter = DateTimeFormatter.ofPattern(if (is24HourFormat) "HH:mm" else "h:mm a")
+    val startDay = event.startTime.toLocalDate()
+    if (event.isAllDay) {
+        // All-day ends are exclusive: an event ending on the 27th covers the 26th.
+        val lastDay = event.endTime.toLocalDate().minusDays(1)
+        return if (!lastDay.isAfter(startDay)) {
+            "${startDay.format(dateFormatter)} · All day"
+        } else {
+            "${startDay.format(dateFormatter)} – ${lastDay.format(dateFormatter)}"
+        }
+    }
+    val endDay = event.endTime.toLocalDate()
+    return if (endDay == startDay) {
+        "${startDay.format(dateFormatter)} · ${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}"
+    } else {
+        "${event.startTime.format(dateFormatter)}, ${event.startTime.format(timeFormatter)} – " +
+            "${event.endTime.format(dateFormatter)}, ${event.endTime.format(timeFormatter)}"
+    }
+}
+
+@Composable
+private fun DetailRow(icon: ImageVector, content: @Composable () -> Unit) {
+    val zapedColors = LocalZapedColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = zapedColors.textSub600,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        content()
     }
 }
 
 @Composable
 private fun AttendeeRow(attendee: Attendee) {
     val zapedColors = LocalZapedColors.current
-    val initials = attendee.name?.split(" ")
-        ?.take(2)
-        ?.mapNotNull { it.firstOrNull()?.uppercase() }
-        ?.joinToString("")
-        ?: attendee.email.take(2).uppercase()
+    val displayName = attendee.name?.takeIf { it.isNotBlank() } ?: attendee.email
+    val initials = displayName.split(" ", ".", "@")
+        .filter { it.isNotBlank() }
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
+    val declined = attendee.responseStatus == RsvpStatus.DECLINED
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.alpha(if (declined) 0.5f else 1f),
+    ) {
         Box(
             modifier = Modifier
                 .size(28.dp)
@@ -238,35 +396,26 @@ private fun AttendeeRow(attendee: Attendee) {
                 .background(zapedColors.textStrong950.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = initials,
-                style = ZapedTypography.labelSmall,
-                color = zapedColors.textSub600
-            )
+            Text(text = initials, style = ZapedTypography.labelSmall, color = zapedColors.textSub600)
         }
         Spacer(modifier = Modifier.width(12.dp))
-
-        val displayText = buildString {
-            append(attendee.email)
-            if (attendee.isOrganizer) {
-                append(" · Organizer")
-            }
-        }
-
         Text(
-            text = displayText,
+            text = buildString {
+                append(displayName)
+                if (attendee.isSelf) append(" (you)")
+                if (attendee.isOrganizer) append(" · Organizer")
+            },
             style = ZapedTypography.bodyMedium,
             color = zapedColors.textSub600,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-
-        if (attendee.responseStatus == "accepted") {
+        if (attendee.responseStatus == RsvpStatus.ACCEPTED) {
             Icon(
                 imageVector = CheckCircleIcon,
-                contentDescription = "Accepted",
-                tint = Color(0xFF00C853), // Green
+                contentDescription = "Going",
+                tint = Color(0xFF1DAF61),
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -276,32 +425,43 @@ private fun AttendeeRow(attendee: Attendee) {
 @Composable
 private fun RsvpButton(text: String, selected: Boolean, onClick: () -> Unit) {
     val zapedColors = LocalZapedColors.current
-    val bgColor = if (selected) zapedColors.textStrong950.copy(alpha = 0.15f) else Color.Transparent
-    val textColor = if (selected) zapedColors.textStrong950 else zapedColors.textSub600
-
-    TextButton(
-        onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(
-            containerColor = bgColor,
-            contentColor = textColor
-        ),
-        shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(RadiusButton)
+    val background by animateColorAsState(
+        if (selected) zapedColors.primaryAlpha16 else Color.Transparent,
+        label = "rsvpBackground",
+    )
+    val content by animateColorAsState(
+        if (selected) zapedColors.primaryBase else zapedColors.textSub600,
+        label = "rsvpContent",
+    )
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(background)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(text)
+        Text(
+            text = text,
+            style = ZapedTypography.labelLarge,
+            color = content,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
     }
 }
 
-@Composable
-private fun rememberColor(colorHex: String?): Color? {
-    if (colorHex.isNullOrBlank()) return null
-    return try {
-        Color(android.graphics.Color.parseColor(colorHex))
-    } catch (_: Exception) {
-        null
-    }
+private val LocationPinIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "LocationPin", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.6f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(12f, 21f); curveTo(12f, 21f, 5f, 14.5f, 5f, 9.5f); arcTo(7f, 7f, 0f, false, true, 19f, 9.5f); curveTo(19f, 14.5f, 12f, 21f, 12f, 21f); close()
+            moveTo(12f, 11.5f); arcTo(2f, 2f, 0f, true, false, 12f, 7.5f); arcTo(2f, 2f, 0f, false, true, 12f, 11.5f); close()
+        }
+    }.build()
 }
 
-// Simple vector icons
 private val GroupsIcon: ImageVector by lazy {
     ImageVector.Builder("Groups", 24.dp, 24.dp, 24f, 24f).apply {
         path(stroke = SolidColor(Color.White), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
