@@ -1,59 +1,84 @@
 package com.orblabs.zaped.feature.calendar.components
 
-
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orblabs.zaped.components.ZapedCurrentTimeIndicator
+import com.orblabs.zaped.components.ZapedEventBlock
+import com.orblabs.zaped.components.ZapedEventState
+import com.orblabs.zaped.components.ZapedUpNextCard
 import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.data.model.eventCategoryColor
 import com.orblabs.zaped.data.model.selectUpNextEvent
 import com.orblabs.zaped.theme.LocalZapedColors
-import com.orblabs.zaped.components.ZapedEventBlock
-import com.orblabs.zaped.components.ZapedUpNextCard
-import com.orblabs.zaped.components.ZapedCurrentTimeIndicator
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.offset
 import java.util.Locale
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+/** One line of the agenda; [key] is stable so the list can animate changes. */
+private sealed interface AgendaRow {
+    val key: String
 
+    data class Header(val date: LocalDate) : AgendaRow {
+        override val key = "header_$date"
+    }
+
+    data class UpNext(val event: CalendarEvent) : AgendaRow {
+        override val key = "up_next"
+    }
+
+    data class Event(val date: LocalDate, val event: CalendarEvent) : AgendaRow {
+        override val key = "event_${date}_${event.id}"
+    }
+
+    data object Now : AgendaRow {
+        override val key = "now"
+    }
+
+    data class Empty(val date: LocalDate) : AgendaRow {
+        override val key = "empty_$date"
+    }
+}
+
+/**
+ * Upcoming events grouped by day, starting today.
+ *
+ * @param scrollToDate when [scrollRequest] changes, the list scrolls to this day (or the
+ * first day after it that has events).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AgendaView(
@@ -62,22 +87,24 @@ fun AgendaView(
     onAddEventClick: (LocalDate) -> Unit,
     onEventClick: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier,
-    state: LazyListState = rememberLazyListState()
+    state: LazyListState = rememberLazyListState(),
+    scrollToDate: LocalDate? = null,
+    scrollRequest: Int = 0,
 ) {
-    val today = LocalDate.now()
+    val now by rememberNow()
+    val today = now.toLocalDate()
+    val rows = remember(eventsByDay, now) { buildAgendaRows(eventsByDay, now) }
+    val timeFormatter = remember(is24HourFormat) {
+        DateTimeFormatter.ofPattern(if (is24HourFormat) "HH:mm" else "h:mm a")
+    }
+    val startFormatter = remember(is24HourFormat) {
+        DateTimeFormatter.ofPattern(if (is24HourFormat) "HH:mm" else "h:mm\na")
+    }
 
-    if (eventsByDay.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "No upcoming events scheduled",
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalZapedColors.current.textSub600
-            )
-        }
-        return
+    LaunchedEffect(scrollRequest) {
+        val target = scrollToDate ?: return@LaunchedEffect
+        val index = rows.indexOfFirst { it is AgendaRow.Header && !it.date.isBefore(target) }
+        if (index >= 0) state.animateScrollToItem(index)
     }
 
     LazyColumn(
@@ -85,148 +112,137 @@ fun AgendaView(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 120.dp) // Leave space for bottom navigation
     ) {
-        eventsByDay.entries.sortedBy { it.key }.forEach { (date, events) ->
-            val isHistorical = date.isBefore(today)
-            val isToday = date == today
-            val now = LocalDateTime.now()
-            val sortedEvents = events.sortedBy { it.startTime }
-
-            if (isHistorical && events.isEmpty()) {
-                // Streamlined collapsed timeline indicator for historical empty days
-                item(key = "historical_${date}") {
-                    HistoricalEmptyDayIndicator(date)
-                }
-            } else {
-                stickyHeader(key = "header_${date}") {
-                    AgendaDateHeader(date = date)
+        rows.forEach { row ->
+            when (row) {
+                is AgendaRow.Header -> stickyHeader(key = row.key) {
+                    AgendaDateHeader(date = row.date, isToday = row.date == today)
                 }
 
-                // If today, show "Up Next" card for the next timed event.
-                if (isToday) {
-                    val nextEvent = selectUpNextEvent(sortedEvents, now)
-                    if (nextEvent != null) {
-                        item(key = "up_next_${date}") {
-                            val categoryColor = nextEvent.eventCategoryColor()
-                            val timeFormatter = if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofPattern("h:mm a")
-                            val startTimeStr = nextEvent.startTime.format(timeFormatter)
-                            val endTimeStr = nextEvent.endTime.format(timeFormatter)
-                            val detailsStr = "$startTimeStr – $endTimeStr" + if (nextEvent.location.isNotBlank()) " · ${nextEvent.location}" else ""
+                is AgendaRow.UpNext -> item(key = row.key) {
+                    val event = row.event
+                    val details = "${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}" +
+                        if (event.location.isNotBlank()) " · ${event.location}" else ""
+                    ZapedUpNextCard(
+                        subtitle = upNextSubtitle(event, now),
+                        title = event.title,
+                        details = details,
+                        barColor = event.eventCategoryColor().bar,
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .clickable { onEventClick(event) }
+                    )
+                }
 
-                            val minutesUntil = java.time.Duration.between(now, nextEvent.startTime).toMinutes()
-                            val subtitleStr = when {
-                                minutesUntil < 0 -> "Happening now"
-                                minutesUntil < 60 -> "Up next · in ${minutesUntil}m"
-                                else -> "Up next · in ${minutesUntil / 60}h ${minutesUntil % 60}m"
-                            }
-
-                            com.orblabs.zaped.components.ZapedUpNextCard(
-                                subtitle = subtitleStr,
-                                title = nextEvent.title,
-                                details = detailsStr,
-                                barColor = categoryColor.bar,
-                                modifier = Modifier
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .clickable { onEventClick(nextEvent) }
-                            )
-                        }
+                is AgendaRow.Event -> item(key = row.key) {
+                    val event = row.event
+                    val zc = LocalZapedColors.current
+                    val timeRange = if (event.isAllDay) {
+                        "All day"
+                    } else {
+                        "${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}"
                     }
-                }
-
-                if (events.isEmpty()) {
-                    if (isToday) {
-                        item(key = "now_indicator_${date}") {
-                            NowIndicator()
-                        }
-                    }
-                    item(key = "empty_${date}") {
-                        AgendaEmptyDayState(
-                            onAddClick = { onAddEventClick(date) }
+                    Row(
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth()
+                            .clickable { onEventClick(event) }
+                            .padding(horizontal = 16.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = when {
+                                event.isAllDay -> "All day"
+                                // Started on an earlier day: show it as running, not a stale time.
+                                event.startTime.toLocalDate().isBefore(row.date) -> "Ongoing"
+                                else -> event.startTime.format(startFormatter)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = zc.textSoft400,
+                            modifier = Modifier
+                                .width(48.dp)
+                                .padding(top = 8.dp),
+                            textAlign = TextAlign.End,
+                            lineHeight = 14.sp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        ZapedEventBlock(
+                            title = event.title,
+                            timeRange = timeRange,
+                            categoryColor = event.eventCategoryColor(),
+                            state = if (event.endTime.isAfter(now)) ZapedEventState.DEFAULT else ZapedEventState.PAST,
+                            modifier = Modifier.weight(1f),
+                            isShort = false
                         )
                     }
-                } else {
-                    var nowInserted = false
-                    val nowTime = LocalTime.now()
+                }
 
-                    sortedEvents.forEach { event ->
-                        if (isToday && !nowInserted && event.startTime.toLocalTime().isAfter(nowTime)) {
-                            item(key = "now_indicator_${date}") {
-                                NowIndicator()
-                            }
-                            nowInserted = true
-                        }
+                AgendaRow.Now -> item(key = row.key) {
+                    NowIndicator(modifier = Modifier.animateItem())
+                }
 
-                        item(key = "event_${event.id}") {
-                            val zc = LocalZapedColors.current
-                            val categoryColor = event.eventCategoryColor()
-                            val timeFormatter = if (is24HourFormat) {
-                                DateTimeFormatter.ofPattern("HH:mm")
-                            } else {
-                                DateTimeFormatter.ofPattern("h:mm a")
-                            }
-                            val startTimeStr = event.startTime.format(timeFormatter)
-                            val endTimeStr = event.endTime.format(timeFormatter)
-                            val timeRange = if (event.isAllDay) "All day" else "$startTimeStr - $endTimeStr"
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onEventClick(event) }
-                                    .padding(horizontal = 16.dp, vertical = 3.dp),
-                            ) {
-                                // Left column for time
-                                val timeString = if (event.isAllDay) {
-                                    "All day"
-                                } else {
-                                    event.startTime.format(
-                                        if (is24HourFormat) DateTimeFormatter.ofPattern("HH:mm")
-                                        else DateTimeFormatter.ofPattern("hh:mm\na")
-                                    )
-                                }
-
-                                Text(
-                                    text = timeString,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = zc.textSoft400,
-                                    modifier = Modifier
-                                        .width(48.dp)
-                                        .padding(top = 8.dp),
-                                    textAlign = TextAlign.End,
-                                    lineHeight = 14.sp
-                                )
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                // Right column for event block
-                                ZapedEventBlock(
-                                    title = event.title,
-                                    timeRange = timeRange,
-                                    categoryColor = categoryColor,
-                                    modifier = Modifier.weight(1f),
-                                    isShort = false
-                                )
-                            }
-                        }
-                    }
-
-                    if (isToday && !nowInserted) {
-                        item(key = "now_indicator_${date}") {
-                            NowIndicator()
-                        }
-                    }
+                is AgendaRow.Empty -> item(key = row.key) {
+                    AgendaEmptyDayState(
+                        onAddClick = { onAddEventClick(row.date) },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun AgendaDateHeader(date: LocalDate) {
-    val zapedColors = LocalZapedColors.current
-    val today = LocalDate.now()
-    val isToday = date == today
+/**
+ * Flattens the days into rows. Today is always listed (with the now-line and an empty
+ * state when it has no events) so the agenda never opens blank.
+ */
+private fun buildAgendaRows(
+    eventsByDay: Map<LocalDate, List<CalendarEvent>>,
+    now: LocalDateTime,
+): List<AgendaRow> {
+    val today = now.toLocalDate()
+    val days = (eventsByDay.keys + today).filter { !it.isBefore(today) }.sorted()
+    val rows = mutableListOf<AgendaRow>()
+    for (date in days) {
+        val events = eventsByDay[date].orEmpty()
+            .sortedWith(compareByDescending<CalendarEvent> { it.isAllDay }.thenBy { it.startTime })
+        rows += AgendaRow.Header(date)
+        if (date != today) {
+            events.forEach { rows += AgendaRow.Event(date, it) }
+            continue
+        }
+        selectUpNextEvent(events, now)?.let { rows += AgendaRow.UpNext(it) }
+        if (events.isEmpty()) {
+            rows += AgendaRow.Now
+            rows += AgendaRow.Empty(date)
+        } else {
+            var nowInserted = false
+            for (event in events) {
+                if (!nowInserted && !event.isAllDay && event.startTime.isAfter(now)) {
+                    rows += AgendaRow.Now
+                    nowInserted = true
+                }
+                rows += AgendaRow.Event(date, event)
+            }
+            if (!nowInserted) rows += AgendaRow.Now
+        }
+    }
+    return rows
+}
 
-    val dayOfWeek = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-    val dayOfMonth = date.dayOfMonth.toString()
+private fun upNextSubtitle(event: CalendarEvent, now: LocalDateTime): String {
+    val minutesUntil = Duration.between(now, event.startTime).toMinutes()
+    return when {
+        minutesUntil <= 0 -> "Happening now"
+        minutesUntil < 60 -> "Up next · in ${minutesUntil}m"
+        minutesUntil % 60 == 0L -> "Up next · in ${minutesUntil / 60}h"
+        else -> "Up next · in ${minutesUntil / 60}h ${minutesUntil % 60}m"
+    }
+}
+
+@Composable
+private fun AgendaDateHeader(date: LocalDate, isToday: Boolean) {
+    val zapedColors = LocalZapedColors.current
+    val dayOfWeek = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase()
 
     Row(
         modifier = Modifier
@@ -235,60 +251,36 @@ private fun AgendaDateHeader(date: LocalDate) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isToday) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(zapedColors.primaryBase),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = dayOfWeek.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = zapedColors.textOnAccent,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = dayOfMonth,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = zapedColors.textOnAccent,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = dayOfWeek.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = zapedColors.textSub600,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = dayOfMonth,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = zapedColors.textStrong950,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .then(if (isToday) Modifier.background(zapedColors.primaryBase) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = dayOfWeek,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isToday) zapedColors.textOnAccent else zapedColors.textSub600,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                )
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isToday) zapedColors.textOnAccent else zapedColors.textStrong950,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                )
             }
         }
     }
 }
 
-
-
 @Composable
-private fun AgendaEmptyDayState(onAddClick: () -> Unit) {
+private fun AgendaEmptyDayState(onAddClick: () -> Unit, modifier: Modifier = Modifier) {
     val zapedColors = LocalZapedColors.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -311,48 +303,21 @@ private fun AgendaEmptyDayState(onAddClick: () -> Unit) {
             onClick = onAddClick,
             contentPadding = PaddingValues(horizontal = 8.dp)
         ) {
-            Text("+ Add Event", color = zapedColors.primaryBase)
+            Text("+ Add event", color = zapedColors.primaryBase)
         }
     }
 }
 
 @Composable
-private fun NowIndicator() {
+private fun NowIndicator(modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Space matching the left time column offset (48dp time + 12dp space = 60dp)
         Box(modifier = Modifier.width(60.dp))
-
-        ZapedCurrentTimeIndicator(
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun HistoricalEmptyDayIndicator(date: LocalDate) {
-    val zapedColors = LocalZapedColors.current
-    val dayFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = date.format(dayFormatter),
-            style = MaterialTheme.typography.bodySmall,
-            color = zapedColors.textSub600,
-            modifier = Modifier.widthIn(min = 60.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            color = zapedColors.strokeSoft200
-        )
+        ZapedCurrentTimeIndicator(modifier = Modifier.weight(1f))
     }
 }
