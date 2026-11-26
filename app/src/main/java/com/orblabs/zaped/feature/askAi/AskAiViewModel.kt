@@ -4,46 +4,82 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
 import com.google.firebase.ai.Chat
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
+import com.google.firebase.ai.type.FunctionResponsePart
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.Tool
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.FunctionCallPart
-import com.google.firebase.ai.type.FunctionResponsePart
+import com.orblabs.zaped.data.model.Task
 import com.orblabs.zaped.data.repository.CalendarRepository
 import com.orblabs.zaped.data.repository.TodoRepository
+import com.orblabs.zaped.network.model.NetworkError
 import com.orblabs.zaped.network.model.NetworkResult
 import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
 import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest
 import com.orblabs.zaped.network.model.tasks.CreateTodoRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import javax.inject.Inject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
-sealed interface RenderableUi {
-    data class TaskCard(val title: String, val dueOn: String?) : RenderableUi
-    data class EventCard(val title: String, val timeRange: String) : RenderableUi
+/** Something the assistant did, shown as a card under its reply. */
+data class AiAction(
+    val kind: Kind,
+    val title: String,
+    val detail: String? = null,
+    /** The change didn't go through; [detail] says why. */
+    val failed: Boolean = false,
+) {
+    enum class Kind(val isEvent: Boolean, val label: String) {
+        TASK_ADDED(false, "Added"),
+        TASK_COMPLETED(false, "Completed"),
+        TASK_REOPENED(false, "Reopened"),
+        TASK_DELETED(false, "Deleted"),
+        EVENT_ADDED(true, "Added"),
+        EVENT_UPDATED(true, "Updated"),
+        EVENT_DELETED(true, "Deleted"),
+    }
 }
 
 data class ChatMessage(
+    val id: Long,
     val sender: MessageSender,
     val text: String,
     val isStreaming: Boolean = false,
-    val renderableUis: List<RenderableUi> = emptyList(),
+    val actions: List<AiAction> = emptyList(),
+    /** The reply failed; the UI offers to retry. */
+    val isError: Boolean = false,
 )
 
 enum class MessageSender {
@@ -54,9 +90,13 @@ enum class MessageSender {
 data class AskAiUiState(
     val messages: List<ChatMessage> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null,
 )
 
+/**
+ * Ask Zaped: a Gemini chat that can read and change the user's tasks and events through
+ * tools. Tool results carry ids and real outcomes, so the model can act on what it read and
+ * never claims a change that failed.
+ */
 @HiltViewModel
 class AskAiViewModel @Inject constructor(
     private val todoRepository: TodoRepository,
@@ -66,80 +106,114 @@ class AskAiViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AskAiUiState())
     val uiState: StateFlow<AskAiUiState> = _uiState.asStateFlow()
 
-    private val TAG = "AskAiViewModel"
+    private var nextMessageId = 0L
+    private var currentJob: Job? = null
+    private var lastPrompt: String? = null
 
-    private val addTodoTool = FunctionDeclaration(
-        name = "addTodo",
-        description = "Add a new task or to-do. Used when the user asks to create or schedule a task.",
-        parameters = mapOf(
-            "title" to Schema.string("The task description"),
-            "dueOn" to Schema.string("Optional due date in ISO format, or null")
-        ),
-        optionalParameters = listOf("dueOn")
-    )
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    // --- Tools ---
 
     private val getTodosTool = FunctionDeclaration(
         name = "getTodos",
-        description = "Get the user's current tasks and to-dos",
-        parameters = emptyMap()
-    )
-
-    private val addEventTool = FunctionDeclaration(
-        name = "addEvent",
-        description = "Add a new calendar event. Used when the user asks to schedule a meeting or event.",
+        description = "List the user's tasks with their ids. Open tasks only unless includeCompleted is true.",
         parameters = mapOf(
-            "title" to Schema.string("The event title"),
-            "startsAt" to Schema.string("Start time in ISO format (e.g., 2024-05-15T10:00:00Z)"),
-            "endsAt" to Schema.string("Optional end time in ISO format")
+            "includeCompleted" to Schema.boolean("Also return completed tasks"),
         ),
-        optionalParameters = listOf("endsAt")
+        optionalParameters = listOf("includeCompleted"),
     )
 
-    private val getEventsTool = FunctionDeclaration(
-        name = "getEvents",
-        description = "Get the user's calendar events within a time range",
+    private val addTodoTool = FunctionDeclaration(
+        name = "addTodo",
+        description = "Create a task.",
         parameters = mapOf(
-            "from" to Schema.string("Start time in ISO format"),
-            "to" to Schema.string("End time in ISO format")
-        )
+            "title" to Schema.string("What needs to be done"),
+            "dueOn" to Schema.string("Due date, YYYY-MM-DD"),
+            "scheduledAt" to Schema.string("A specific local time to do it, YYYY-MM-DDTHH:MM"),
+            "priority" to Schema.integer("1 = high, 2 = medium, 3 = low. Leave out unless the user asks."),
+        ),
+        optionalParameters = listOf("dueOn", "scheduledAt", "priority"),
+    )
+
+    private val completeTodoTool = FunctionDeclaration(
+        name = "completeTodo",
+        description = "Mark a task done, or not done again. Get the id from getTodos.",
+        parameters = mapOf(
+            "id" to Schema.string("The task id"),
+            "completed" to Schema.boolean("true to mark done, false to reopen"),
+        ),
     )
 
     private val deleteTodoTool = FunctionDeclaration(
         name = "deleteTodo",
-        description = "Delete a task or to-do by id",
+        description = "Delete a task. Get the id from getTodos.",
+        parameters = mapOf("id" to Schema.string("The task id")),
+    )
+
+    private val getEventsTool = FunctionDeclaration(
+        name = "getEvents",
+        description = "List calendar events (with ids) between two local dates, at most 60 days apart.",
         parameters = mapOf(
-            "id" to Schema.string("The task id")
-        )
+            "from" to Schema.string("First day, YYYY-MM-DD"),
+            "to" to Schema.string("Last day (inclusive), YYYY-MM-DD"),
+        ),
+    )
+
+    private val addEventTool = FunctionDeclaration(
+        name = "addEvent",
+        description = "Create a calendar event in the user's default calendar.",
+        parameters = mapOf(
+            "title" to Schema.string("Event title"),
+            "startsAt" to Schema.string("Local start, YYYY-MM-DDTHH:MM"),
+            "endsAt" to Schema.string("Local end, YYYY-MM-DDTHH:MM. Defaults to one hour after the start."),
+            "location" to Schema.string("Where it happens"),
+        ),
+        optionalParameters = listOf("endsAt", "location"),
     )
 
     private val updateEventTool = FunctionDeclaration(
         name = "updateEvent",
-        description = "Update a calendar event (title and/or time range)",
+        description = "Rename or move an event. Get the id from getEvents. Moving only the start keeps its length.",
         parameters = mapOf(
             "id" to Schema.string("The event id"),
-            "title" to Schema.string("New title (optional)"),
-            "startsAt" to Schema.string("New start time in ISO format (optional)"),
-            "endsAt" to Schema.string("New end time in ISO format (optional)")
+            "title" to Schema.string("New title"),
+            "startsAt" to Schema.string("New local start, YYYY-MM-DDTHH:MM"),
+            "endsAt" to Schema.string("New local end, YYYY-MM-DDTHH:MM"),
         ),
-        optionalParameters = listOf("title", "startsAt", "endsAt")
+        optionalParameters = listOf("title", "startsAt", "endsAt"),
     )
 
     private val deleteEventTool = FunctionDeclaration(
         name = "deleteEvent",
-        description = "Delete a calendar event by id",
-        parameters = mapOf(
-            "id" to Schema.string("The event id")
-        )
+        description = "Delete an event. Get the id from getEvents.",
+        parameters = mapOf("id" to Schema.string("The event id")),
     )
 
     private val generativeModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
-            generationConfig = generationConfig {
-                temperature = 0.3f
+            generationConfig = generationConfig { temperature = 0.3f },
+            tools = listOf(
+                Tool.functionDeclarations(
+                    listOf(
+                        getTodosTool, addTodoTool, completeTodoTool, deleteTodoTool,
+                        getEventsTool, addEventTool, updateEventTool, deleteEventTool,
+                    )
+                )
+            ),
+            systemInstruction = content {
+                text(
+                    """
+                    You are Zaped, a calm, practical planning assistant inside a calendar and task app.
+                    - Use the tools to read and change the user's tasks and events. Never invent ids: look them up first.
+                    - All times you send and receive are in the user's local time zone (given with each message). Do not convert to UTC.
+                    - Each tool result has "ok". If it is false, tell the user plainly that the change did not happen and why.
+                    - If a request is ambiguous (e.g. several tasks match), ask a short question instead of guessing. Confirm before deleting more than one item.
+                    - Keep replies short: one or two sentences, or a brief bulleted list. You may use **bold** and "- " bullets; no headings or tables.
+                    - Changes you make are shown to the user as cards, so don't repeat every detail of them.
+                    """.trimIndent()
+                )
             },
-            tools = listOf(Tool.functionDeclarations(listOf(addTodoTool, getTodosTool, addEventTool, getEventsTool, deleteTodoTool, updateEventTool, deleteEventTool))),
-            systemInstruction = content { text("You are Zaped AI, a personal assistant. Use tools to add/get tasks and events. You can format your text in Markdown.") }
         )
     }
 
@@ -147,240 +221,419 @@ class AskAiViewModel @Inject constructor(
     private val chat: Chat
         get() = chatInstance ?: generativeModel.startChat().also { chatInstance = it }
 
-    private fun resetChat() { chatInstance = generativeModel.startChat() }
+    // --- Public API ---
 
-    private var currentJob: Job? = null
+    fun sendMessage(userPrompt: String) {
+        val prompt = userPrompt.trim()
+        if (prompt.isEmpty() || _uiState.value.isLoading) return
+        lastPrompt = prompt
+        _uiState.update {
+            it.copy(
+                messages = it.messages + ChatMessage(nextId(), MessageSender.USER, prompt) +
+                    ChatMessage(nextId(), MessageSender.AI, text = "", isStreaming = true),
+                isLoading = true,
+            )
+        }
+        currentJob = viewModelScope.launch { respond(prompt) }
+    }
 
-    fun cancelAndReset() {
+    /** Re-asks the last question after a failed reply. */
+    fun retry() {
+        val prompt = lastPrompt ?: return
+        if (_uiState.value.isLoading) return
+        // Drop the failed reply (and its question, which sendMessage adds back).
+        _uiState.update { state ->
+            val messages = state.messages.toMutableList()
+            if (messages.lastOrNull()?.isError == true) messages.removeAt(messages.lastIndex)
+            if (messages.lastOrNull()?.sender == MessageSender.USER) messages.removeAt(messages.lastIndex)
+            state.copy(messages = messages)
+        }
+        sendMessage(prompt)
+    }
+
+    /** Stops the reply in progress, keeping whatever has arrived. */
+    fun stop() {
+        currentJob?.cancel()
+    }
+
+    /** Clears the conversation and starts a fresh chat with the model. */
+    fun newChat() {
         currentJob?.cancel()
         currentJob = null
-        resetChat()
+        chatInstance = null
+        lastPrompt = null
         _uiState.value = AskAiUiState()
     }
 
-    fun sendMessage(userPrompt: String) {
-        if (userPrompt.isBlank()) return
-        if (_uiState.value.isLoading) return
+    // --- Conversation ---
 
-        val userMessage = ChatMessage(sender = MessageSender.USER, text = userPrompt)
-        val initialAiMessage = ChatMessage(sender = MessageSender.AI, text = "", isStreaming = true)
-
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages + userMessage + initialAiMessage,
-            isLoading = true,
-            error = null,
-        )
-
-        currentJob = viewModelScope.launch {
-            try {
-                Log.d(TAG, "Generating content stream...")
-                var accumulatedText = ""
-                val functionCalls = mutableListOf<FunctionCallPart>()
-
-                chat.sendMessageStream(
-                    content {
-                        text(userPrompt)
-                        text("Today is ${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}")
-                    }
-                ).collect { chunk ->
-                    accumulatedText += chunk.text ?: ""
-                    updateLastAiMessage(accumulatedText, isStreaming = true)
-
-                    val newCalls = chunk.functionCalls
-                    if (newCalls.isNotEmpty()) functionCalls += newCalls
+    private suspend fun respond(prompt: String) {
+        val actions = mutableListOf<AiAction>()
+        var text = ""
+        try {
+            var reply = chat.sendMessageStream(
+                content {
+                    text(prompt)
+                    text(contextLine())
                 }
-
-                if (functionCalls.isNotEmpty()) {
-                    handleFunctionCalls(functionCalls, accumulatedText)
-                } else {
-                    updateLastAiMessage(accumulatedText.ifEmpty { "Ready!" }, isStreaming = false)
-                }
-
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in sendMessage", e)
-                _uiState.value = _uiState.value.copy(
-                    error = e.localizedMessage ?: "Failed to generate AI response",
-                    isLoading = false,
-                )
-                val errorMsg = e.message ?: e.javaClass.simpleName
-                updateLastAiMessage("Sorry, I encountered an error: $errorMsg", isStreaming = false)
-            } finally {
-                _uiState.value = _uiState.value.copy(isLoading = false)
-            }
-        }
-    }
-
-    private suspend fun handleFunctionCalls(functionCallParts: List<FunctionCallPart>, currentText: String) {
-        var accumulatedText = currentText
-        val renderableUis = mutableListOf<RenderableUi>()
-
-        val functionResponses = functionCallParts.map { callPart ->
-            Log.d(TAG, "Executing function: ${callPart.name}")
-            val (resultObj, uiUpdate) = executeTool(callPart)
-            if (uiUpdate != null) {
-                renderableUis.add(uiUpdate)
-                // Show it eagerly
-                updateLastAiMessage(accumulatedText, isStreaming = true, renderableUis = renderableUis)
-            }
-            FunctionResponsePart(callPart.name, resultObj, callPart.id)
-        }
-
-        // Send back function responses via stream
-        val newFunctionCalls = mutableListOf<FunctionCallPart>()
-        chat.sendMessageStream(
-            content("user") {
-                functionResponses.forEach { part(it) }
-            }
-        ).collect { chunk ->
-            accumulatedText += chunk.text ?: ""
-            updateLastAiMessage(accumulatedText, isStreaming = true, renderableUis = renderableUis)
-
-            val calls = chunk.functionCalls
-            if (calls.isNotEmpty()) newFunctionCalls += calls
-        }
-
-        if (newFunctionCalls.isNotEmpty()) {
-            handleFunctionCalls(newFunctionCalls, accumulatedText)
-        } else {
-            updateLastAiMessage(accumulatedText.ifEmpty { "Ready!" }, isStreaming = false, renderableUis = renderableUis)
-        }
-    }
-
-    private suspend fun executeTool(callPart: FunctionCallPart): Pair<JsonObject, RenderableUi?> {
-        return try {
-            when (callPart.name) {
-                "addTodo" -> {
-                    val title = callPart.args["title"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: "Task"
-                    val dueOn = callPart.args["dueOn"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-                    val todoResult = todoRepository.createTodo(
-                        CreateTodoRequest(text = title, dueOn = dueOn, priority = 1)
-                    )
-                    if (todoResult is NetworkResult.Success) {
-                        todoRepository.refresh()
-                    }
-                    Pair(JsonObject(mapOf("status" to JsonPrimitive("success"))), RenderableUi.TaskCard(title, dueOn))
-                }
-                "getTodos" -> {
-                    val todosText = when (val todosResult = todoRepository.getTodos()) {
-                        is NetworkResult.Success -> {
-                            val items = todosResult.data.take(10)
-                            if (items.isEmpty()) "No tasks found"
-                            else items.joinToString("\n") { "- Task: '${it.text}' (Completed: ${it.completed})" }
-                        }
-                        is NetworkResult.Error -> "Failed to get tasks"
-                    }
-                    Pair(JsonObject(mapOf("todos" to JsonPrimitive(todosText))), null)
-                }
-                "addEvent" -> {
-                    val title = callPart.args["title"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: "Event"
-                    val startsAtStr = callPart.args["startsAt"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: Instant.now().toString()
-                    val endsAtStr = callPart.args["endsAt"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: startsAtStr
-
-                    val startInstant = runCatching { Instant.parse(startsAtStr) }.getOrDefault(Instant.now())
-                    val parsedEnd = runCatching { Instant.parse(endsAtStr) }.getOrDefault(startInstant.plusSeconds(3600))
-                    val endInstant = if (parsedEnd.isAfter(startInstant)) parsedEnd else startInstant.plusSeconds(3600)
-
-                    val eventResult = calendarRepository.createEvent(
-                        CreateCalendarEventRequest(
-                            title = title,
-                            times = CalendarEventTimesDto(
-                                startsAt = startInstant.toString(),
-                                endsAt = endInstant.toString(),
-                                timeZone = ZoneId.systemDefault().id,
-                            )
-                        )
-                    )
-                    if (eventResult is NetworkResult.Success) {
-                        calendarRepository.refresh(LocalDate.now().minusDays(30), LocalDate.now().plusDays(30))
-                    }
-                    Pair(JsonObject(mapOf("status" to JsonPrimitive("success"))), RenderableUi.EventCard(title, "$startsAtStr to $endsAtStr"))
-                }
-                "getEvents" -> {
-                    val fromRaw = callPart.args["from"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-                    val toRaw = callPart.args["to"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-                    val fromInstant = runCatching { Instant.parse(fromRaw ?: "") }.getOrDefault(Instant.now().minusSeconds(86400))
-                    val toInstantRaw = runCatching { Instant.parse(toRaw ?: "") }.getOrDefault(Instant.now().plusSeconds(86400 * 7))
-                    val (safeFrom, safeTo) = if (fromInstant.isAfter(toInstantRaw)) toInstantRaw to fromInstant else fromInstant to toInstantRaw
-                    val fromDay = safeFrom.atZone(ZoneId.systemDefault()).toLocalDate().toString()
-                    val toDay = safeTo.atZone(ZoneId.systemDefault()).toLocalDate().toString()
-
-                    val eventsText = when (val eventsResult = calendarRepository.getEvents(
-                        from = safeFrom.toString(),
-                        to = safeTo.toString(),
-                        fromDay = fromDay,
-                        toDay = toDay,
-                    )) {
-                        is NetworkResult.Success -> {
-                            val items = eventsResult.data.take(10)
-                            if (items.isEmpty()) "No events found"
-                            else items.joinToString("\n") { "- Event: '${it.title}' (${it.startTime})" }
-                        }
-                        is NetworkResult.Error -> "Failed to get events"
-                    }
-                    Pair(JsonObject(mapOf("events" to JsonPrimitive(eventsText))), null)
-                }
-                "deleteTodo" -> {
-                    val id = callPart.args["id"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: ""
-                    val result = todoRepository.deleteTodo(id)
-                    if (result is NetworkResult.Success) {
-                        todoRepository.refresh()
-                    }
-                    Pair(JsonObject(mapOf("status" to JsonPrimitive("success"))), null)
-                }
-                "updateEvent" -> {
-                    val id = callPart.args["id"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: ""
-                    val title = callPart.args["title"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-                    val startsAtStr = callPart.args["startsAt"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-                    val endsAtStr = callPart.args["endsAt"]?.let { if (it is JsonPrimitive) it.content else it.toString() }
-
-                    val times = if (startsAtStr != null || endsAtStr != null) {
-                        val startInstant = startsAtStr?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.now()
-                        val endInstant = endsAtStr?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: startInstant.plusSeconds(3600)
-                        val safeEnd = if (endInstant.isAfter(startInstant)) endInstant else startInstant.plusSeconds(3600)
-                        CalendarEventTimesDto(
-                            startsAt = startInstant.toString(),
-                            endsAt = safeEnd.toString(),
-                            timeZone = ZoneId.systemDefault().id,
-                        )
-                    } else null
-
-                    val updateResult = calendarRepository.updateEvent(
-                        id,
-                        UpdateCalendarEventRequest(
-                            title = title,
-                            times = times,
-                        )
-                    )
-                    if (updateResult is NetworkResult.Success) {
-                        calendarRepository.refresh(LocalDate.now().minusDays(30), LocalDate.now().plusDays(30))
-                    }
-                    Pair(JsonObject(mapOf("status" to JsonPrimitive("success"))), null)
-                }
-                "deleteEvent" -> {
-                    val id = callPart.args["id"]?.let { if (it is JsonPrimitive) it.content else it.toString() } ?: ""
-                    val result = calendarRepository.deleteEvent(id)
-                    if (result is NetworkResult.Success) {
-                        calendarRepository.refresh(LocalDate.now().minusDays(30), LocalDate.now().plusDays(30))
-                    }
-                    Pair(JsonObject(mapOf("status" to JsonPrimitive("success"))), null)
-                }
-                else -> Pair(JsonObject(mapOf("error" to JsonPrimitive("Unknown function"))), null)
-            }
-        } catch (e: Exception) {
-            Pair(JsonObject(mapOf("error" to JsonPrimitive(e.message ?: "Execution failed"))), null)
-        }
-    }
-
-    private fun updateLastAiMessage(newText: String, isStreaming: Boolean, renderableUis: List<RenderableUi>? = null) {
-        val currentMessages = _uiState.value.messages.toMutableList()
-        if (currentMessages.isNotEmpty() && currentMessages.last().sender == MessageSender.AI) {
-            currentMessages[currentMessages.lastIndex] = ChatMessage(
-                sender = MessageSender.AI,
-                text = newText,
-                isStreaming = isStreaming,
-                renderableUis = renderableUis ?: currentMessages.last().renderableUis,
             )
-            _uiState.value = _uiState.value.copy(messages = currentMessages)
+            var rounds = 0
+            while (true) {
+                val calls = mutableListOf<FunctionCallPart>()
+                reply.collect { chunk ->
+                    text += chunk.text.orEmpty()
+                    calls += chunk.functionCalls
+                    updateLastAiMessage(text, isStreaming = true, actions = actions)
+                }
+                if (calls.isEmpty() || rounds >= MAX_TOOL_ROUNDS) break
+                rounds++
+                val responses = calls.map { call ->
+                    val (result, action) = executeTool(call)
+                    if (action != null) {
+                        actions += action
+                        updateLastAiMessage(text, isStreaming = true, actions = actions)
+                    }
+                    FunctionResponsePart(call.name, result, call.id)
+                }
+                reply = chat.sendMessageStream(content("user") { responses.forEach { part(it) } })
+            }
+            val finalText = text.trim().ifEmpty { if (actions.isNotEmpty()) "Done." else "I don't have an answer for that." }
+            updateLastAiMessage(finalText, isStreaming = false, actions = actions)
+        } catch (e: CancellationException) {
+            // Stopped by the user: keep what arrived rather than a spinner that never ends.
+            updateLastAiMessage(text.trim().ifEmpty { "Stopped." }, isStreaming = false, actions = actions)
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Ask AI reply failed", e)
+            // Start over next time: the chat history may hold an unanswered tool call.
+            chatInstance = null
+            val message = if (e.isOffline()) {
+                "You're offline. Check your connection and try again."
+            } else {
+                "Something went wrong while answering. Try again."
+            }
+            updateLastAiMessage(message, isStreaming = false, actions = actions, isError = true)
+        } finally {
+            _uiState.update { it.copy(isLoading = false) }
         }
+    }
+
+    /** Where and when the user is, sent with every message so relative dates resolve right. */
+    private fun contextLine(): String {
+        val now = ZonedDateTime.now(zone)
+        return "(Context: it is ${now.format(ContextFormatter)} in time zone ${zone.id}.)"
+    }
+
+    // --- Tools ---
+
+    private suspend fun executeTool(call: FunctionCallPart): Pair<JsonObject, AiAction?> = try {
+        when (call.name) {
+            "getTodos" -> getTodos(call.args) to null
+            "addTodo" -> addTodo(call.args)
+            "completeTodo" -> completeTodo(call.args)
+            "deleteTodo" -> deleteTodo(call.args)
+            "getEvents" -> getEvents(call.args) to null
+            "addEvent" -> addEvent(call.args)
+            "updateEvent" -> updateEvent(call.args)
+            "deleteEvent" -> deleteEvent(call.args)
+            else -> failure("Unknown tool ${call.name}") to null
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Tool ${call.name} failed", e)
+        failure(e.message ?: "The action failed") to null
+    }
+
+    private suspend fun getTodos(args: Map<String, JsonElement>): JsonObject {
+        val includeCompleted = args.bool("includeCompleted") ?: false
+        return when (val result = todoRepository.getTodos()) {
+            is NetworkResult.Error -> failure(result.error.describe())
+            is NetworkResult.Success -> buildJsonObject {
+                put("ok", true)
+                putJsonArray("todos") {
+                    result.data
+                        .filter { includeCompleted || !it.completed }
+                        .take(MAX_LISTED_ITEMS)
+                        .forEach { todo ->
+                            addJsonObject {
+                                put("id", todo.id)
+                                put("title", todo.text)
+                                put("completed", todo.completed)
+                                todo.dueOn?.let { put("dueOn", it) }
+                                todo.scheduledAt?.let { scheduled ->
+                                    parseDateTime(scheduled)?.let { put("scheduledAt", it.format(LocalFormatter)) }
+                                }
+                                if (todo.priority in 1..3) put("priority", todo.priority)
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    private suspend fun addTodo(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val title = args.string("title")?.takeIf { it.isNotBlank() }
+            ?: return failure("A title is required") to null
+        val scheduled = args.string("scheduledAt")?.let(::parseDateTime)
+        val dueOn = args.string("dueOn")?.let(::parseDate) ?: scheduled?.toLocalDate()
+        val priority = args.int("priority")?.takeIf { it in 1..3 }
+        val result = todoRepository.createTodo(
+            CreateTodoRequest(
+                text = title,
+                dueOn = dueOn?.toString(),
+                scheduledAt = scheduled?.atZone(zone)?.toInstant()?.toString(),
+                priority = priority,
+            )
+        )
+        val detail = when {
+            scheduled != null -> scheduled.format(DateTimeLabel)
+            dueOn != null -> dueOn.format(DateLabel)
+            else -> null
+        }
+        return when (result) {
+            is NetworkResult.Success -> buildJsonObject {
+                put("ok", true)
+                put("id", result.data.id)
+            } to AiAction(AiAction.Kind.TASK_ADDED, title, detail)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(AiAction.Kind.TASK_ADDED, title, result.error.describe(), failed = true)
+        }
+    }
+
+    private suspend fun completeTodo(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val id = args.string("id") ?: return failure("An id is required") to null
+        val completed = args.bool("completed") ?: true
+        val todo = findTodo(id) ?: return failure("No task with id $id") to null
+        val kind = if (completed) AiAction.Kind.TASK_COMPLETED else AiAction.Kind.TASK_REOPENED
+        return when (val result = todoRepository.setCompleted(id, completed)) {
+            is NetworkResult.Success -> buildJsonObject { put("ok", true) } to AiAction(kind, todo.text)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(kind, todo.text, result.error.describe(), failed = true)
+        }
+    }
+
+    private suspend fun deleteTodo(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val id = args.string("id") ?: return failure("An id is required") to null
+        val todo = findTodo(id) ?: return failure("No task with id $id") to null
+        return when (val result = todoRepository.deleteTodo(id)) {
+            is NetworkResult.Success -> buildJsonObject { put("ok", true) } to
+                AiAction(AiAction.Kind.TASK_DELETED, todo.text)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(AiAction.Kind.TASK_DELETED, todo.text, result.error.describe(), failed = true)
+        }
+    }
+
+    private suspend fun getEvents(args: Map<String, JsonElement>): JsonObject {
+        val today = LocalDate.now(zone)
+        val first = args.string("from")?.let(::parseDate) ?: today
+        val lastRequested = args.string("to")?.let(::parseDate) ?: first.plusDays(7)
+        val (from, last) = if (lastRequested.isBefore(first)) lastRequested to first else first to lastRequested
+        // The API allows 62 days per request.
+        val maxLastDay = from.plusDays(MAX_EVENT_RANGE_DAYS - 1)
+        val lastDay = if (last.isAfter(maxLastDay)) maxLastDay else last
+        val end = lastDay.plusDays(1)
+        val result = calendarRepository.getEvents(
+            from = from.atStartOfDay(zone).toInstant().toString(),
+            to = end.atStartOfDay(zone).toInstant().toString(),
+            fromDay = from.toString(),
+            toDay = end.toString(),
+        )
+        return when (result) {
+            is NetworkResult.Error -> failure(result.error.describe())
+            is NetworkResult.Success -> buildJsonObject {
+                put("ok", true)
+                put("from", from.toString())
+                put("to", lastDay.toString())
+                putJsonArray("events") {
+                    result.data.sortedBy { it.startTime }.take(MAX_LISTED_ITEMS).forEach { event ->
+                        addJsonObject {
+                            put("id", event.id)
+                            put("title", event.title)
+                            if (event.isAllDay) {
+                                put("allDay", true)
+                                put("date", event.startTime.toLocalDate().toString())
+                            } else {
+                                put("startsAt", event.startTime.format(LocalFormatter))
+                                put("endsAt", event.endTime.format(LocalFormatter))
+                            }
+                            if (event.location.isNotBlank()) put("location", event.location)
+                            if (event.calendarName.isNotBlank()) put("calendar", event.calendarName)
+                            event.responseStatus?.let { put("myResponse", it) }
+                            put("canEdit", event.isEditable)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun addEvent(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val title = args.string("title")?.takeIf { it.isNotBlank() }
+            ?: return failure("A title is required") to null
+        val start = args.string("startsAt")?.let(::parseDateTime)
+            ?: return failure("A valid start time is required (YYYY-MM-DDTHH:MM)") to null
+        val end = args.string("endsAt")?.let(::parseDateTime)?.takeIf { it.isAfter(start) } ?: start.plusHours(1)
+        val result = calendarRepository.createEvent(
+            CreateCalendarEventRequest(
+                title = title,
+                location = args.string("location")?.takeIf { it.isNotBlank() },
+                times = timesOf(start, end),
+            )
+        )
+        val label = timeRangeLabel(start, end)
+        return when (result) {
+            is NetworkResult.Success -> buildJsonObject {
+                put("ok", true)
+                put("id", result.data.id)
+                put("calendar", result.data.calendarName)
+            } to AiAction(AiAction.Kind.EVENT_ADDED, title, label)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(AiAction.Kind.EVENT_ADDED, title, result.error.describe(), failed = true)
+        }
+    }
+
+    private suspend fun updateEvent(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val id = args.string("id") ?: return failure("An id is required") to null
+        val existing = calendarRepository.events.first().firstOrNull { it.id == id }
+        val newTitle = args.string("title")?.takeIf { it.isNotBlank() }
+        val newStart = args.string("startsAt")?.let(::parseDateTime)
+        val newEnd = args.string("endsAt")?.let(::parseDateTime)
+        if (newTitle == null && newStart == null && newEnd == null) return failure("Nothing to change") to null
+
+        val range: Pair<LocalDateTime, LocalDateTime>? = if (newStart != null || newEnd != null) {
+            // Moving only the start keeps the event's length.
+            val length = existing?.let { Duration.between(it.startTime, it.endTime) }
+                ?.takeIf { !it.isNegative && !it.isZero }
+                ?: Duration.ofHours(1)
+            val start: LocalDateTime = newStart ?: existing?.startTime
+                ?: return failure("A start time is required") to null
+            val end: LocalDateTime = if (newEnd != null && newEnd.isAfter(start)) newEnd else start.plus(length)
+            start to end
+        } else {
+            null
+        }
+        val times = range?.let { (start, end) -> timesOf(start, end) }
+        val result = calendarRepository.updateEvent(id, UpdateCalendarEventRequest(title = newTitle, times = times))
+        val title = newTitle ?: existing?.title ?: "Event"
+        val label = range?.let { (start, end) -> timeRangeLabel(start, end) }
+        return when (result) {
+            is NetworkResult.Success -> buildJsonObject { put("ok", true) } to
+                AiAction(AiAction.Kind.EVENT_UPDATED, title, label)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(AiAction.Kind.EVENT_UPDATED, title, result.error.describe(), failed = true)
+        }
+    }
+
+    private suspend fun deleteEvent(args: Map<String, JsonElement>): Pair<JsonObject, AiAction?> {
+        val id = args.string("id") ?: return failure("An id is required") to null
+        val title = calendarRepository.events.first().firstOrNull { it.id == id }?.title ?: "Event"
+        return when (val result = calendarRepository.deleteEvent(id)) {
+            is NetworkResult.Success -> buildJsonObject { put("ok", true) } to
+                AiAction(AiAction.Kind.EVENT_DELETED, title)
+            is NetworkResult.Error -> failure(result.error.describe()) to
+                AiAction(AiAction.Kind.EVENT_DELETED, title, result.error.describe(), failed = true)
+        }
+    }
+
+    // --- Helpers ---
+
+    private suspend fun findTodo(id: String): Task? =
+        todoRepository.todos.first().firstOrNull { it.id == id }
+            ?: (todoRepository.getTodos() as? NetworkResult.Success)?.data?.firstOrNull { it.id == id }
+
+    private fun timesOf(start: LocalDateTime, end: LocalDateTime) = CalendarEventTimesDto(
+        startsAt = start.atZone(zone).toInstant().toString(),
+        endsAt = end.atZone(zone).toInstant().toString(),
+        timeZone = zone.id,
+    )
+
+    private fun timeRangeLabel(start: LocalDateTime, end: LocalDateTime): String {
+        val sameDay = start.toLocalDate() == end.toLocalDate()
+        return if (sameDay) {
+            "${start.format(DateTimeLabel)} – ${end.format(TimeLabel)}"
+        } else {
+            "${start.format(DateTimeLabel)} – ${end.format(DateTimeLabel)}"
+        }
+    }
+
+    /**
+     * Reads a time the model sent, as local time. Accepts plain local times (asked for),
+     * and tolerates offsets or UTC by converting them to the user's zone.
+     */
+    private fun parseDateTime(raw: String): LocalDateTime? {
+        val value = raw.trim()
+        return runCatching { LocalDateTime.parse(value) }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDateTime() }.getOrNull()
+            ?: runCatching { Instant.parse(value).atZone(zone).toLocalDateTime() }.getOrNull()
+            ?: runCatching { LocalDateTime.parse(value.replace(' ', 'T')) }.getOrNull()
+            ?: parseDate(value)?.atTime(9, 0)
+    }
+
+    private fun parseDate(raw: String): LocalDate? {
+        val value = raw.trim()
+        return runCatching { LocalDate.parse(value) }.getOrNull()
+            ?: runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
+    }
+
+    private fun failure(reason: String) = buildJsonObject {
+        put("ok", false)
+        put("error", reason)
+    }
+
+    private fun NetworkError.describe(): String = when (this) {
+        NetworkError.NetworkUnavailable -> "The device is offline"
+        NetworkError.Unauthorized -> "The user's session has expired"
+        is NetworkError.HttpError ->
+            Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(message)?.groupValues?.get(1)
+                ?: "The server refused it (HTTP $statusCode)"
+        else -> "Something went wrong"
+    }
+
+    private fun Throwable.isOffline(): Boolean =
+        generateSequence(this) { it.cause }.any { it is IOException }
+
+    private fun Map<String, JsonElement>.string(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it != "null" }
+
+    private fun Map<String, JsonElement>.bool(key: String): Boolean? =
+        (this[key] as? JsonPrimitive)?.let { it.booleanOrNull ?: it.contentOrNull?.toBooleanStrictOrNull() }
+
+    private fun Map<String, JsonElement>.int(key: String): Int? =
+        (this[key] as? JsonPrimitive)?.let { it.intOrNull ?: it.contentOrNull?.toDoubleOrNull()?.toInt() }
+
+    private fun updateLastAiMessage(
+        text: String,
+        isStreaming: Boolean,
+        actions: List<AiAction>,
+        isError: Boolean = false,
+    ) {
+        _uiState.update { state ->
+            val last = state.messages.lastOrNull()
+            if (last == null || last.sender != MessageSender.AI) return@update state
+            state.copy(
+                messages = state.messages.dropLast(1) + last.copy(
+                    text = text,
+                    isStreaming = isStreaming,
+                    actions = actions.toList(),
+                    isError = isError,
+                )
+            )
+        }
+    }
+
+    private fun nextId(): Long = nextMessageId++
+
+    private companion object {
+        const val TAG = "AskAiViewModel"
+        /** Tool call/response rounds allowed per reply, so a confused model can't loop forever. */
+        const val MAX_TOOL_ROUNDS = 5
+        const val MAX_LISTED_ITEMS = 40
+        const val MAX_EVENT_RANGE_DAYS = 60L
+
+        val ContextFormatter: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd'T'HH:mm", Locale.ENGLISH)
+        val LocalFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+        val DateLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d")
+        val DateTimeLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a")
+        val TimeLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a")
     }
 }

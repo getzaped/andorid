@@ -48,11 +48,13 @@ fun AiHabitInput(
     showClose: Boolean = false,
     focusRequestKey: Int = 0,
     onFocusChange: (Boolean) -> Unit = {},
+    placeholder: String = "Ask anything…",
+    onStop: () -> Unit = {},
 ) {
     val zc = LocalZapedColors.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val isInputEnabled = !isGenerating
+    val isInputEnabled = true
     var isExpanded by remember { mutableStateOf(false) }
     var expansionThreshold by remember { mutableIntStateOf(Int.MAX_VALUE) }
 
@@ -114,6 +116,7 @@ fun AiHabitInput(
                 ) {
                     AiHabitInputText(
                         query = query,
+                        placeholder = placeholder,
                         innerTextField = innerTextField,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -134,6 +137,7 @@ fun AiHabitInput(
                             isGenerating = isGenerating,
                             onClear = onClear,
                             onGenerate = onGenerate,
+                            onStop = onStop,
                         )
                     }
                 }
@@ -148,6 +152,7 @@ fun AiHabitInput(
                     Spacer(modifier = Modifier.width(4.dp))
                     AiHabitInputText(
                         query = query,
+                        placeholder = placeholder,
                         innerTextField = innerTextField,
                         modifier = Modifier.weight(1f),
                     )
@@ -158,6 +163,7 @@ fun AiHabitInput(
                         isGenerating = isGenerating,
                         onClear = onClear,
                         onGenerate = onGenerate,
+                        onStop = onStop,
                         modifier = Modifier.heightIn(min = 40.dp),
                     )
                 }
@@ -184,6 +190,7 @@ private fun AiHabitInputWand() {
 @Composable
 private fun AiHabitInputText(
     query: String,
+    placeholder: String,
     innerTextField: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -194,7 +201,7 @@ private fun AiHabitInputText(
     ) {
         if (query.isEmpty()) {
             Text(
-                text = "Ask a follow-up…",
+                text = placeholder,
                 style = ZapedTypography.titleMedium,
                 color = zc.textSub600.copy(alpha = 0.5f),
             )
@@ -211,6 +218,7 @@ private fun AiHabitInputActions(
     isGenerating: Boolean,
     onClear: () -> Unit,
     onGenerate: () -> Unit,
+    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zc = LocalZapedColors.current
@@ -228,6 +236,23 @@ private fun AiHabitInputActions(
                 contentAlignment = Alignment.Center
             ) {
                 Text("×", color = zc.textSub600)
+            }
+        } else if (isGenerating) {
+            // While a reply streams, the button stops it.
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(zc.textStrong950)
+                    .clickable(onClickLabel = "Stop answering") { onStop() },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(zc.bgWhite0)
+                )
             }
         } else {
             val isGenerateEnabled = canGenerate && !isGenerating
