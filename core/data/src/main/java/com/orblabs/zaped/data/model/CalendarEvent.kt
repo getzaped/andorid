@@ -37,7 +37,11 @@ data class Task(
     val id: String,
     val text: String,
     val completed: Boolean = false,
+    /** ISO date (`2026-11-26`) the task is due, if any. */
     val dueOn: String? = null,
+    /** ISO instant the task is scheduled at, if any. */
     val scheduledAt: String? = null,
+    /** 1 = high, 2 = medium, 3 = low; 0 = no priority. */
     val priority: Int = 0,
+    val createdAt: String = "",
 )

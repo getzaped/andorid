@@ -535,7 +535,7 @@ fun AddEventBottomSheet(
 /** Clock dial (or keyboard entry) in a dialog sized to the picker, with a title. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventTimePickerDialog(
+internal fun EventTimePickerDialog(
     title: String,
     initialTime: LocalTime,
     is24Hour: Boolean,
