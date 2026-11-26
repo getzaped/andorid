@@ -145,6 +145,7 @@ private fun ZapedNavHost(
                     onSignIn = viewModel::login,
                     onGoogleSignIn = viewModel::loginWithGoogle,
                     onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignUp = { 
                         backStack.removeAll { it == ZapedNavKey.SignUp }
                         backStack.add(ZapedNavKey.SignUp) 
@@ -162,6 +163,7 @@ private fun ZapedNavHost(
                     onSignUp = viewModel::signup,
                     onGoogleSignUp = viewModel::loginWithGoogle,
                     onInputChanged = viewModel::clearError,
+                    errorKey = state.errorId,
                     onNavigateToSignIn = { 
                         backStack.removeAll { it == ZapedNavKey.SignIn }
                         backStack.add(ZapedNavKey.SignIn) 

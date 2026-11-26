@@ -54,6 +54,7 @@ fun SignInScreen(
     onNavigateToSignUp: () -> Unit,
     modifier: Modifier = Modifier,
     onInputChanged: () -> Unit = {},
+    errorKey: Long = 0,
 ) {
     val zc = LocalZapedColors.current
     val context = LocalContext.current
@@ -93,7 +94,7 @@ fun SignInScreen(
             )
         }
 
-        AuthErrorText(message = errorMessage ?: googleError?.let(::formatUserFriendlyError))
+        AuthErrorToast(message = errorMessage ?: googleError?.let(::formatUserFriendlyError), key = errorKey)
 
         // Input Fields
         Column(
