@@ -17,8 +17,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -276,7 +274,7 @@ private fun buildScheduleRows(
             closeGap(day.minusDays(1))
             rows += ScheduleRow.Day(
                 day,
-                events.sortedWith(compareByDescending<CalendarEvent> { it.isAllDay }.thenBy { it.startTime }),
+                events.sortedBy { it.startTime },
             )
         } else if (gapStart == null) {
             gapStart = day
@@ -288,7 +286,6 @@ private fun buildScheduleRows(
     return rows
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayRow(
     day: LocalDate,
@@ -305,7 +302,7 @@ private fun DayRow(
 ) {
     val zapedColors = LocalZapedColors.current
     var labelHeight by remember { mutableIntStateOf(0) }
-    val allDay = events.filter { it.isAllDay }
+    // All-day events are left out of the schedule upstream; guard here too.
     val timed = events.filterNot { it.isAllDay }
     // The now-line sits before the first event that hasn't started yet.
     val nowLineBefore = if (isToday) timed.indexOfFirst { it.startTime.isAfter(now) } else -1
@@ -337,15 +334,7 @@ private fun DayRow(
             modifier = Modifier.weight(1f).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (allDay.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    allDay.forEach { event -> AllDayChip(event, onClick = { onEventClick(event) }) }
-                }
-            }
-            if (events.isEmpty()) {
+            if (timed.isEmpty()) {
                 if (isToday) NowLine()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -512,29 +501,6 @@ private fun startsInLabel(now: LocalDateTime, start: LocalDateTime): String {
         minutes < 60 -> "in ${minutes}m"
         minutes % 60 == 0L -> "in ${minutes / 60}h"
         else -> "in ${minutes / 60}h ${minutes % 60}m"
-    }
-}
-
-@Composable
-private fun AllDayChip(event: CalendarEvent, onClick: () -> Unit) {
-    val colors = event.eventCategoryColor()
-    val declined = event.responseStatus == RESPONSE_DECLINED
-    Box(
-        modifier = Modifier
-            .alpha(if (declined) 0.5f else 1f)
-            .clip(RoundedCornerShape(RadiusButton))
-            .background(colors.bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = event.title,
-            style = ZapedTypography.labelMedium,
-            color = colors.fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textDecoration = if (declined) TextDecoration.LineThrough else null,
-        )
     }
 }
 
