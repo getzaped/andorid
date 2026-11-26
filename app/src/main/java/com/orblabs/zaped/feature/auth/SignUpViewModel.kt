@@ -27,4 +27,7 @@ class SignUpViewModel @Inject constructor(
             authRepository.loginWithGoogle(idToken)
         }
     }
+
+    fun formatUserFriendlyError(rawError: String): String =
+        com.orblabs.zaped.feature.auth.formatUserFriendlyError(rawError)
 }

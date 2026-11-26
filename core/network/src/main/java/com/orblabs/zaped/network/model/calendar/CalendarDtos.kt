@@ -38,6 +38,7 @@ data class UpdateCalendarEventRequest(
     @SerialName("description") val description: String? = null,
     @SerialName("location") val location: String? = null,
     @SerialName("times") val times: CalendarEventTimesDto? = null,
+    @SerialName("responseStatus") val responseStatus: String? = null,
 )
 
 @Serializable

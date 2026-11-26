@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,10 +60,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.components.ZapedEventBlock
 import com.orblabs.zaped.components.drawZapedCurrentTimeIndicator
-import com.orblabs.zaped.feature.calendar.model.CalendarEvent
+import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
-import com.orblabs.zaped.feature.calendar.model.eventCategoryColor
+import com.orblabs.zaped.data.model.eventCategoryColor
 import com.orblabs.zaped.theme.LocalZapedColors
 import java.time.LocalDate
 import java.time.LocalTime
@@ -81,6 +82,7 @@ fun ContinuousTimeGrid(
     onDateSelected: (LocalDate) -> Unit,
     onVisibleDateChanged: (LocalDate) -> Unit = {},
     onEventClick: (CalendarEvent) -> Unit = {},
+    onTimeSlotClick: (LocalDate, LocalTime) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState()
 ) {
@@ -287,6 +289,17 @@ fun ContinuousTimeGrid(
                                     end = Offset(size.width, size.height),
                                     strokeWidth = 1f
                                 )
+                            }
+                            .pointerInput(hourHeightDp) {
+                                detectTapGestures { offset ->
+                                    val hourHeightPxRaw = hourHeightDp.toPx()
+                                    val hours = offset.y / hourHeightPxRaw
+                                    val hour = hours.toInt().coerceIn(0, 23)
+                                    val fraction = hours - hour
+                                    val minute = if (fraction >= 0.5f) 30 else 0
+                                    val clickedTime = LocalTime.of(hour, minute)
+                                    onTimeSlotClick(date, clickedTime)
+                                }
                             }
                     ) {
                         // Includes 120dp bottom padding to prevent overlap with bottom nav bar

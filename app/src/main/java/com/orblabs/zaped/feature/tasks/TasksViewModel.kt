@@ -2,13 +2,13 @@ package com.orblabs.zaped.feature.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.orblabs.zaped.network.api.CalendarApiService
-import com.orblabs.zaped.network.api.TodoApiService
+import com.orblabs.zaped.data.model.Task
+import com.orblabs.zaped.data.repository.CalendarRepository
+import com.orblabs.zaped.data.repository.TodoRepository
 import com.orblabs.zaped.network.model.NetworkResult
 import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
 import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import com.orblabs.zaped.network.model.tasks.CreateTodoRequest
-import com.orblabs.zaped.network.model.tasks.TodoDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -31,11 +31,11 @@ internal data class TasksUiState(
 
 @HiltViewModel
 class TasksViewModel @Inject constructor(
-    private val todoApiService: TodoApiService,
-    private val calendarApiService: CalendarApiService,
+    private val todoRepository: TodoRepository,
+    private val calendarRepository: CalendarRepository,
 ) : ViewModel() {
 
-    private val _rawTodos = MutableStateFlow<List<TodoDto>>(emptyList())
+    private val _rawTodos = MutableStateFlow<List<Task>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
 
     internal val uiState: StateFlow<TasksUiState> = _rawTodos.map { todos ->
@@ -51,41 +51,27 @@ class TasksViewModel @Inject constructor(
     )
 
     init {
+        viewModelScope.launch {
+            todoRepository.todos.collect { _rawTodos.value = it }
+        }
         loadTodos()
     }
 
     fun loadTodos() {
         viewModelScope.launch {
             _isLoading.value = true
-            when (val result = todoApiService.getTodos()) {
-                is NetworkResult.Success -> {
-                    _rawTodos.value = result.data
-                }
-                is NetworkResult.Error -> {
-                    // Retain current state on error
-                }
-            }
+            todoRepository.refresh()
             _isLoading.value = false
         }
     }
 
     fun toggleTaskCompletion(taskId: String, isCompleted: Boolean) {
-        _rawTodos.value = _rawTodos.value.map { todo ->
-            if (todo.id == taskId) todo.copy(completed = isCompleted) else todo
-        }
+        todoRepository.toggleComplete(taskId, isCompleted)
     }
 
     fun deleteTask(taskId: String) {
         viewModelScope.launch {
-            when (val result = todoApiService.deleteTodo(taskId)) {
-                is NetworkResult.Success -> {
-                    _rawTodos.value = _rawTodos.value.filter { it.id != taskId }
-                }
-                is NetworkResult.Error -> {
-                    // Fallback to local removal if network fails
-                    _rawTodos.value = _rawTodos.value.filter { it.id != taskId }
-                }
-            }
+            todoRepository.deleteTodo(taskId)
         }
     }
 
@@ -110,25 +96,7 @@ class TasksViewModel @Inject constructor(
         )
 
         viewModelScope.launch {
-            when (val result = todoApiService.createTodo(request)) {
-                is NetworkResult.Success -> {
-                    _rawTodos.value = _rawTodos.value + result.data
-                }
-                is NetworkResult.Error -> {
-                    // Fallback to local task item if network fails
-                    val fallbackTodo = TodoDto(
-                        id = java.util.UUID.randomUUID().toString(),
-                        text = title,
-                        completed = false,
-                        dueOn = dueOnStr,
-                        scheduledAt = scheduledAtStr,
-                        priority = priority.toLong(),
-                        createdAt = Instant.now().toString(),
-                        listId = "",
-                    )
-                    _rawTodos.value = _rawTodos.value + fallbackTodo
-                }
-            }
+            todoRepository.createTodo(request)
         }
 
         // Mirror the task as a calendar event when a date is provided.
@@ -151,7 +119,7 @@ class TasksViewModel @Inject constructor(
             }
 
             viewModelScope.launch {
-                calendarApiService.createEvent(
+                calendarRepository.createEvent(
                     CreateCalendarEventRequest(
                         title = title,
                         times = times,
@@ -161,7 +129,7 @@ class TasksViewModel @Inject constructor(
         }
     }
 
-    private fun groupTodos(todos: List<TodoDto>): List<TaskGroup> {
+    private fun groupTodos(todos: List<Task>): List<TaskGroup> {
         val today = LocalDate.now()
         val entries = todos.map { todo -> todo.toTaskEntry(today) }
 
@@ -206,7 +174,7 @@ class TasksViewModel @Inject constructor(
         )
     }
 
-    private fun TodoDto.toTaskEntry(today: LocalDate): TaskEntry {
+    private fun Task.toTaskEntry(today: LocalDate): TaskEntry {
         val dueDate = dueOn
             ?.takeIf { it.isNotBlank() }
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -229,7 +197,7 @@ class TasksViewModel @Inject constructor(
                 isCompleted = completed,
                 dateText = formatTaskDate(targetDate, today),
                 timeText = scheduledTime?.format(TaskTimeFormatter),
-                priority = (priority ?: 1L).toInt().coerceIn(1, 3),
+                priority = (priority.takeIf { it > 0 } ?: 1).coerceIn(1, 3),
                 isOverdue = targetDate != null && targetDate.isBefore(today),
             ),
         )

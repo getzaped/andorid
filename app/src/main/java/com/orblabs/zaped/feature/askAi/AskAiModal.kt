@@ -102,6 +102,26 @@ fun AskAiModal(
                     ),
                     color = zc.textStrong950
                 )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(zc.bgWeak50)
+                        .clickable {
+                            viewModel.cancelAndReset()
+                            onDismiss()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "×",
+                        color = zc.textSub600,
+                        style = ZapedTypography.titleMedium
+                    )
+                }
             }
 
             // Chat Messages / Welcome Content
@@ -179,25 +199,26 @@ fun AskAiModal(
                                                     )
                                                 }
 
-                                                // Render A2UI components cleanly
-                                                when (val ui = message.renderableUi) {
-                                                    is RenderableUi.TaskCard -> {
-                                                        var checked by remember { mutableStateOf(false) }
-                                                        ZapedTaskRow(
-                                                            title = ui.title,
-                                                            checked = checked,
-                                                            onCheckedChange = { checked = it }
-                                                        )
+                                                // Render AI-to-UI components cleanly
+                                                message.renderableUis.forEach { ui ->
+                                                    when (ui) {
+                                                        is RenderableUi.TaskCard -> {
+                                                            var checked by remember { mutableStateOf(false) }
+                                                            ZapedTaskRow(
+                                                                title = ui.title,
+                                                                checked = checked,
+                                                                onCheckedChange = { checked = it }
+                                                            )
+                                                        }
+                                                        is RenderableUi.EventCard -> {
+                                                            ZapedEventBlock(
+                                                                title = ui.title,
+                                                                timeRange = ui.timeRange,
+                                                                categoryColor = zc.categories.work,
+                                                                state = ZapedEventState.DEFAULT
+                                                            )
+                                                        }
                                                     }
-                                                    is RenderableUi.EventCard -> {
-                                                        ZapedEventBlock(
-                                                            title = ui.title,
-                                                            timeRange = ui.timeRange,
-                                                            categoryColor = zc.categories.work,
-                                                            state = ZapedEventState.DEFAULT
-                                                        )
-                                                    }
-                                                    null -> {}
                                                 }
                                             }
                                         }
@@ -226,7 +247,8 @@ fun AskAiModal(
                         }
                     },
                     onClear = { composerText = "" },
-                    canGenerate = composerText.isNotBlank(),
+                    isGenerating = uiState.isLoading,
+                    canGenerate = composerText.isNotBlank() && !uiState.isLoading,
                 )
             }
         }

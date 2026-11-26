@@ -52,7 +52,7 @@ fun AiHabitInput(
     val zc = LocalZapedColors.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val isInputEnabled = !isGenerating && !showClose
+    val isInputEnabled = !isGenerating
     var isExpanded by remember { mutableStateOf(false) }
     var expansionThreshold by remember { mutableIntStateOf(Int.MAX_VALUE) }
 
@@ -218,14 +218,6 @@ private fun AiHabitInputActions(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (query.isNotEmpty()) {
-            Text(
-                text = "${query.length}",
-                style = ZapedTypography.bodySmall,
-                color = zc.textSub600.copy(alpha = 0.5f),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
         if (showClose) {
             Box(
                 modifier = Modifier

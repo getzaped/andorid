@@ -1,5 +1,9 @@
 package com.orblabs.zaped.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,8 +19,7 @@ import com.orblabs.zaped.feature.auth.SignInScreen
 import com.orblabs.zaped.feature.auth.SignInViewModel
 import com.orblabs.zaped.feature.auth.SignUpScreen
 import com.orblabs.zaped.feature.auth.SignUpViewModel
-import com.orblabs.zaped.feature.onboarding.WelcomeScreen
-import com.orblabs.zaped.feature.onboarding.WelcomeViewModel
+import com.orblabs.zaped.feature.auth.WelcomeScreen
 import com.orblabs.zaped.feature.settings.SettingsScreen
 import com.orblabs.zaped.feature.settings.SettingsViewModel
 
@@ -62,15 +65,40 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
         backStack = backStack,
         modifier = modifier,
         onBack = { backStack.removeLastOrNull() },
+        transitionSpec = {
+            slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = tween(300)
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { -it },
+                animationSpec = tween(300)
+            )
+        },
+        popTransitionSpec = {
+            slideInHorizontally(
+                initialOffsetX = { -it },
+                animationSpec = tween(300)
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(300)
+            )
+        },
+        predictivePopTransitionSpec = {
+            slideInHorizontally(
+                initialOffsetX = { -it },
+                animationSpec = tween(300)
+            ) togetherWith slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(300)
+            )
+        },
         entryProvider = entryProvider {
             entry<ZapedNavKey.Welcome> {
-                val viewModel: WelcomeViewModel = hiltViewModel()
-                val state by viewModel.authState.collectAsStateWithLifecycle()
                 WelcomeScreen(
-                    isLoading = state is AuthState.Loading,
-                    onNavigateToSignIn = { backStack.add(ZapedNavKey.SignIn) },
-                    onNavigateToSignUp = { backStack.add(ZapedNavKey.SignUp) },
-                    onGoogleSignIn = viewModel::loginWithGoogle,
+                    onNavigateToSignUp = { 
+                        backStack.removeAll { it == ZapedNavKey.SignUp }
+                        backStack.add(ZapedNavKey.SignUp) 
+                    },
                 )
             }
 
@@ -83,7 +111,10 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
                     errorMessage = errorMessage,
                     onSignIn = viewModel::login,
                     onGoogleSignIn = viewModel::loginWithGoogle,
-                    onNavigateToSignUp = { backStack.add(ZapedNavKey.SignUp) },
+                    onNavigateToSignUp = { 
+                        backStack.removeAll { it == ZapedNavKey.SignUp }
+                        backStack.add(ZapedNavKey.SignUp) 
+                    },
                 )
             }
 
@@ -96,7 +127,10 @@ private fun ZapedNavHost(authState: AuthState, modifier: Modifier = Modifier) {
                     errorMessage = errorMessage,
                     onSignUp = viewModel::signup,
                     onGoogleSignUp = viewModel::loginWithGoogle,
-                    onNavigateToSignIn = { backStack.add(ZapedNavKey.SignIn) },
+                    onNavigateToSignIn = { 
+                        backStack.removeAll { it == ZapedNavKey.SignIn }
+                        backStack.add(ZapedNavKey.SignIn) 
+                    },
                 )
             }
 

@@ -6,15 +6,17 @@ import com.orblabs.zaped.auth.model.AuthState
 import com.orblabs.zaped.auth.model.UserProfile
 import com.orblabs.zaped.auth.repository.AuthRepository
 import com.orblabs.zaped.feature.calendar.layout.EventLayoutCalculator
-import com.orblabs.zaped.feature.calendar.model.CalendarEvent
+import com.orblabs.zaped.data.model.Attendee
+import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
-import com.orblabs.zaped.feature.calendar.model.EventCategory
+import com.orblabs.zaped.data.model.EventCategory
 import com.orblabs.zaped.feature.calendar.model.PositionedCalendarEvent
 import com.orblabs.zaped.helpers.DateHeader
 import com.orblabs.zaped.helpers.dateHeader
-import com.orblabs.zaped.network.api.CalendarApiService
+import com.orblabs.zaped.data.repository.CalendarRepository
 import com.orblabs.zaped.network.model.NetworkResult
-import com.orblabs.zaped.network.model.calendar.CalendarEventDto
+import com.orblabs.zaped.network.model.calendar.CalendarEventTimesDto
+import com.orblabs.zaped.network.model.calendar.CreateCalendarEventRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -40,6 +42,7 @@ internal data class CalendarUiState(
     val dateHeader: DateHeader = DateHeader("", ""),
     val initials: String = "",
     val threeDayAnchor: LocalDate = LocalDate.now(),
+    val availableCalendars: List<String> = emptyList(),
 )
 
 /**
@@ -49,7 +52,7 @@ internal data class CalendarUiState(
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     authRepository: AuthRepository,
-    private val calendarApiService: CalendarApiService,
+    private val calendarRepository: CalendarRepository,
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(LocalDate.now())
@@ -71,6 +74,9 @@ class CalendarViewModel @Inject constructor(
     val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            calendarRepository.events.collect { _events.value = it }
+        }
         loadEvents()
     }
 
@@ -78,21 +84,12 @@ class CalendarViewModel @Inject constructor(
         startDate: LocalDate = _displayedDate.value.minusDays(15),
         endDate: LocalDate = _displayedDate.value.plusDays(15),
     ) {
+        val safeStart = if (startDate.isAfter(endDate)) endDate else startDate
+        val safeEnd = if (startDate.isAfter(endDate)) startDate else endDate
         viewModelScope.launch {
-            val fromInstant = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
-            val toInstant = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
-            val fromDayStr = startDate.toString()
-            val toDayStr = endDate.toString()
-
-            when (val result = calendarApiService.getEvents(
-                from = fromInstant,
-                to = toInstant,
-                fromDay = fromDayStr,
-                toDay = toDayStr,
-            )) {
+            when (val result = calendarRepository.refresh(safeStart, safeEnd)) {
                 is NetworkResult.Success -> {
-                    val domainEvents = result.data.map { it.toDomainModel() }
-                    _events.value = domainEvents
+                    // events flow will update _events via collection below
                 }
                 is NetworkResult.Error -> {
                     // Retain current events on error
@@ -156,6 +153,7 @@ class CalendarViewModel @Inject constructor(
             dateHeader = header,
             initials = userInitials,
             threeDayAnchor = selectedDate,
+            availableCalendars = eventsList.map { it.calendarName }.filter { it.isNotBlank() }.distinct(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -196,12 +194,49 @@ class CalendarViewModel @Inject constructor(
         _selectedDate.value = newAnchor
     }
 
+    fun addEvent(event: CalendarEvent) {
+        val resolvedCalendarId = event.calendarId.takeIf { it.isNotBlank() }
+            ?: _events.value.firstOrNull { it.calendarName == event.calendarName && it.calendarId.isNotBlank() }?.calendarId
+        val request = CreateCalendarEventRequest(
+            title = event.title,
+            description = event.description.takeIf { it.isNotBlank() },
+            location = event.location.takeIf { it.isNotBlank() },
+            calendarId = resolvedCalendarId,
+            times = CalendarEventTimesDto(
+                startsAt = if (!event.isAllDay) event.startTime.atZone(ZoneId.systemDefault()).toInstant().toString() else null,
+                endsAt = if (!event.isAllDay) event.endTime.atZone(ZoneId.systemDefault()).toInstant().toString() else null,
+                timeZone = ZoneId.systemDefault().id,
+                startDate = if (event.isAllDay) event.startTime.toLocalDate().toString() else null,
+                endDate = if (event.isAllDay) event.endTime.toLocalDate().toString() else null,
+            )
+        )
+        viewModelScope.launch {
+            val result = calendarRepository.createEvent(request)
+            if (result is NetworkResult.Error) {
+                // Reload to restore server state on failure
+                loadEvents()
+            }
+        }
+    }
+
     fun set24HourFormat(enabled: Boolean) {
         _is24HourFormat.value = enabled
     }
 
     fun setEvents(events: List<CalendarEvent>) {
         _events.value = events
+    }
+
+    fun updateRsvpStatus(eventId: String, responseStatus: String) {
+        viewModelScope.launch {
+            val request = com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest(
+                responseStatus = responseStatus
+            )
+            val result = calendarRepository.updateEvent(eventId, request)
+            if (result is NetworkResult.Error) {
+                loadEvents()
+            }
+        }
     }
 
     companion object {
@@ -238,45 +273,4 @@ private fun UserProfile.initials(): String {
     return raw.uppercase()
 }
 
-private fun CalendarEventDto.toDomainModel(): CalendarEvent {
-    val startStr = startsAt
-    val endStr = endsAt
-    val startDateStr = startDate
-    val endDateStr = endDate
 
-    val parsedStartTime = when {
-        !startStr.isNullOrBlank() -> parseDateTime(startStr)
-        !startDateStr.isNullOrBlank() -> LocalDate.parse(startDateStr).atStartOfDay()
-        else -> LocalDateTime.now()
-    }
-
-    val parsedEndTime = when {
-        !endStr.isNullOrBlank() -> parseDateTime(endStr)
-        !endDateStr.isNullOrBlank() -> LocalDate.parse(endDateStr).atStartOfDay()
-        else -> parsedStartTime.plusHours(1)
-    }
-
-    return CalendarEvent(
-        id = id,
-        title = title?.takeIf { it.isNotBlank() } ?: "Untitled Event",
-        startTime = parsedStartTime,
-        endTime = parsedEndTime,
-        description = description ?: "",
-        category = EventCategory.WORK,
-        colorHex = calendarColor.takeIf { it.isNotBlank() },
-        isAllDay = isAllDay,
-        location = location ?: "",
-    )
-}
-
-private fun parseDateTime(dateTimeString: String): LocalDateTime {
-    return try {
-        Instant.parse(dateTimeString).atZone(ZoneId.systemDefault()).toLocalDateTime()
-    } catch (_: Exception) {
-        try {
-            LocalDateTime.parse(dateTimeString)
-        } catch (_: Exception) {
-            LocalDateTime.now()
-        }
-    }
-}

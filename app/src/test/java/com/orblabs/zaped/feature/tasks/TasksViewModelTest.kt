@@ -160,5 +160,18 @@ class TasksViewModelTest {
         ): NetworkResult<CalendarEventDto> {
             return createResponse
         }
+
+        override suspend fun updateEvent(
+            id: String,
+            request: com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest,
+        ): NetworkResult<CalendarEventDto> {
+            return NetworkResult.Success(CalendarEventDto(id = id))
+        }
+
+        override suspend fun deleteEvent(
+            id: String,
+        ): NetworkResult<com.orblabs.zaped.network.model.calendar.DeleteCalendarEventResponse> {
+            return NetworkResult.Success(com.orblabs.zaped.network.model.calendar.DeleteCalendarEventResponse(id = id))
+        }
     }
 }

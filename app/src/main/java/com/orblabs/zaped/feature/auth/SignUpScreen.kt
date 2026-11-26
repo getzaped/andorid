@@ -1,23 +1,56 @@
 package com.orblabs.zaped.feature.auth
 
-import androidx.compose.foundation.layout.*
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orblabs.zaped.components.ZapedButtonPrimary
-import com.orblabs.zaped.components.ZapedButtonStroke
-import com.orblabs.zaped.components.ZapedButtonGhost
 import com.orblabs.zaped.BuildConfig
-import androidx.compose.ui.platform.LocalContext
+import com.orblabs.zaped.auth.util.EmailValidator
+import com.orblabs.zaped.components.ZapedButtonGhost
+import com.orblabs.zaped.components.ZapedButtonGoogle
+import com.orblabs.zaped.components.ZapedButtonPrimary
+import com.orblabs.zaped.components.ZapedHeaderLogo
+import com.orblabs.zaped.components.ZapedTextField
+import com.orblabs.zaped.theme.LocalZapedColors
+import com.orblabs.zaped.theme.ZapedTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -29,124 +62,251 @@ fun SignUpScreen(
     onNavigateToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val zc = LocalZapedColors.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
     var googleError by remember { mutableStateOf<String?>(null) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
+    // Validation & Submit helper
+    fun validateAndSubmit() {
+        focusManager.clearFocus()
+        val trimmedName = name.trim()
+        val trimmedEmail = email.trim()
+
+        when {
+            trimmedName.isEmpty() -> {
+                Toast.makeText(context, "Please enter your name", Toast.LENGTH_SHORT).show()
+            }
+            trimmedEmail.isEmpty() -> {
+                Toast.makeText(context, "Please enter your email address", Toast.LENGTH_SHORT).show()
+            }
+            !EmailValidator.isValid(trimmedEmail) -> {
+                Toast.makeText(context, "Please enter a valid email address", Toast.LENGTH_SHORT).show()
+            }
+            password.isEmpty() -> {
+                Toast.makeText(context, "Please enter a password", Toast.LENGTH_SHORT).show()
+            }
+            password.length < 6 -> {
+                Toast.makeText(context, "Password must be at least 6 characters long", Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                onSignUp(trimmedName, trimmedEmail, password)
+            }
+        }
+    }
+
+
+
+    // Display Toast error messages when errorMessage or googleError changes
+    val shownError = errorMessage ?: googleError
+    LaunchedEffect(shownError) {
+        if (!shownError.isNullOrBlank()) {
+            Toast.makeText(context, formatUserFriendlyError(shownError), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .background(zc.bgWhite0)
+            .systemBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Create Account",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-        Text(
-            text = "Join Zaped today",
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+        // Header
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp),
             modifier = Modifier.padding(bottom = 24.dp)
-        )
+        ) {
+            ZapedHeaderLogo(size = 45.dp)
 
-        val shownError = errorMessage ?: googleError
-        if (!shownError.isNullOrBlank()) {
             Text(
-                text = shownError,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 16.dp)
+                text = "Create Account",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = zc.textStrong950,
+                textAlign = TextAlign.Center
             )
         }
 
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Name") },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp)
-        )
-
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp)
-        )
-
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        // Input Fields
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
-        )
-
-        ZapedButtonPrimary(
-            onClick = { onSignUp(name, email, password) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
         ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = LocalContentColor.current,
-                    strokeWidth = 2.dp,
+            ZapedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "Name",
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
                 )
-            } else {
-                Text(text = "Sign Up", fontSize = 16.sp)
-            }
+            )
+
+            ZapedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = "Email",
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                )
+            )
+
+            ZapedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = "Password",
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { validateAndSubmit() }
+                )
+            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        ZapedButtonStroke(
-            onClick = {
-                coroutineScope.launch {
-                    googleError = null
-                    when (val result = GoogleSignInHelper.signInWithGoogle(
-                        context = context,
-                        serverClientId = BuildConfig.GOOGLE_CLIENT_ID
-                    )) {
-                        is GoogleSignInResult.Success -> onGoogleSignUp(result.idToken)
-                        is GoogleSignInResult.Failure -> googleError = result.message
-                        GoogleSignInResult.Cancelled -> Unit
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text(text = "Continue with Google", fontSize = 16.sp)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        ZapedButtonGhost(
-            onClick = onNavigateToSignIn,
+        // Actions
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(text = "Already have an account? Sign in")
+            ZapedButtonPrimary(
+                onClick = { validateAndSubmit() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = LocalContentColor.current,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(
+                        text = "Sign up",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = zc.textOnAccent
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = zc.strokeSoft200,
+                    thickness = 1.dp
+                )
+                Text(
+                    text = "OR",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = zc.textSub600,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = zc.strokeSoft200,
+                    thickness = 1.dp
+                )
+            }
+
+            ZapedButtonGoogle(
+                onClick = {
+                    coroutineScope.launch {
+                        googleError = null
+                        isGoogleLoading = true
+                        try {
+                            when (val result = GoogleSignInHelper.signInWithGoogle(
+                                context = context,
+                                serverClientId = BuildConfig.GOOGLE_CLIENT_ID
+                            )) {
+                                is GoogleSignInResult.Success -> onGoogleSignUp(result.idToken)
+                                is GoogleSignInResult.Failure -> googleError = result.message
+                                GoogleSignInResult.Cancelled -> Unit
+                            }
+                        } finally {
+                            isGoogleLoading = false
+                        }
+                    }
+                },
+                isLoading = isGoogleLoading,
+                text = "Continue with Google",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+            )
+
+            ZapedButtonGhost(
+                onClick = onNavigateToSignIn,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Already have an account? ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = zc.textSub600
+                    )
+                    Text(
+                        text = "Sign in",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = zc.primaryBase
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun SignUpScreenPreview() {
+    ZapedTheme {
+        SignUpScreen(
+            onSignUp = { _, _, _ -> },
+            onGoogleSignUp = {},
+            onNavigateToSignIn = {}
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true)
+fun SignUpScreenPreviewDark() {
+    ZapedTheme {
+        SignUpScreen(
+            onSignUp = { _, _, _ -> },
+            onGoogleSignUp = {},
+            onNavigateToSignIn = {}
+        )
     }
 }

@@ -1,4 +1,4 @@
-package com.orblabs.zaped.feature.calendar.model
+package com.orblabs.zaped.data.model
 
 import java.time.LocalDateTime
 

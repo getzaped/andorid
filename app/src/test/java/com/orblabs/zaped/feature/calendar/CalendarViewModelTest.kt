@@ -246,5 +246,18 @@ class CalendarViewModelTest {
         ): NetworkResult<com.orblabs.zaped.network.model.calendar.CalendarEventDto> {
             return NetworkResult.Success(com.orblabs.zaped.network.model.calendar.CalendarEventDto(id = "cal-1", title = request.title))
         }
+
+        override suspend fun updateEvent(
+            id: String,
+            request: com.orblabs.zaped.network.model.calendar.UpdateCalendarEventRequest,
+        ): NetworkResult<com.orblabs.zaped.network.model.calendar.CalendarEventDto> {
+            return NetworkResult.Success(com.orblabs.zaped.network.model.calendar.CalendarEventDto(id = id, title = "updated"))
+        }
+
+        override suspend fun deleteEvent(
+            id: String,
+        ): NetworkResult<com.orblabs.zaped.network.model.calendar.DeleteCalendarEventResponse> {
+            return NetworkResult.Success(com.orblabs.zaped.network.model.calendar.DeleteCalendarEventResponse(id = id))
+        }
     }
 }

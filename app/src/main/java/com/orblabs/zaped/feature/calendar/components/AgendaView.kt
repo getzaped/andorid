@@ -36,9 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orblabs.zaped.feature.calendar.model.CalendarEvent
-import com.orblabs.zaped.feature.calendar.model.eventCategoryColor
-import com.orblabs.zaped.feature.calendar.model.selectUpNextEvent
+import com.orblabs.zaped.data.model.CalendarEvent
+import com.orblabs.zaped.data.model.eventCategoryColor
+import com.orblabs.zaped.data.model.selectUpNextEvent
 import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.components.ZapedEventBlock
 import com.orblabs.zaped.components.ZapedUpNextCard

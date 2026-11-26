@@ -37,6 +37,8 @@ import com.orblabs.zaped.feature.calendar.components.CalendarViewMenuTrigger
 import com.orblabs.zaped.feature.calendar.components.ContinuousTimeGrid
 import com.orblabs.zaped.feature.calendar.components.GridAgendaTransition
 import com.orblabs.zaped.feature.calendar.components.MonthCalendarView
+import com.orblabs.zaped.feature.calendar.components.EventDetailsDialog
+import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.feature.calendar.model.CalendarViewMode
 import com.orblabs.zaped.theme.LocalZapedColors
 import java.time.LocalDate
@@ -54,6 +56,8 @@ fun CalendarScreen(
         onVisibleDateChanged = viewModel::setDisplayedDate,
         onViewModeSelected = viewModel::setViewMode,
         onOpenSettings = onOpenSettings,
+        onRsvp = viewModel::updateRsvpStatus,
+        onSaveEvent = viewModel::addEvent,
         modifier = modifier,
     )
 }
@@ -64,12 +68,16 @@ private fun CalendarContent(
     onDateSelected: (LocalDate) -> Unit,
     onVisibleDateChanged: (LocalDate) -> Unit,
     onViewModeSelected: (CalendarViewMode) -> Unit,
+    onRsvp: (String, String) -> Unit,
+    onSaveEvent: (CalendarEvent) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMonthView by remember { mutableStateOf(false) }
     var showViewMenu by remember { mutableStateOf(false) }
     var topBarHeightPx by remember { mutableStateOf(0) }
+    var selectedEventForDetails by remember { mutableStateOf<CalendarEvent?>(null) }
+    var draftEvent by remember { mutableStateOf<CalendarEvent?>(null) }
     val density = LocalDensity.current
     val timeGridScrollState = rememberScrollState()
     val agendaScrollState = rememberLazyListState()
@@ -108,20 +116,42 @@ private fun CalendarContent(
                             eventsByDay = eventsByDay,
                             is24HourFormat = uiState.is24HourFormat,
                             onAddEventClick = { /* TODO */ },
-                            onEventClick = { /* TODO */ },
+                            onEventClick = { selectedEventForDetails = it },
                             state = agendaScrollState,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
+                        val eventsToRender = remember(uiState.positionedEventsByDay, draftEvent) {
+                            val draft = draftEvent
+                            if (draft == null) {
+                                uiState.positionedEventsByDay
+                            } else {
+                                val modified = uiState.positionedEventsByDay.toMutableMap()
+                                val date = draft.startTime.toLocalDate()
+                                val dayEvents = (modified[date]?.map { it.event } ?: emptyList()) + draft
+                                modified[date] = com.orblabs.zaped.feature.calendar.layout.EventLayoutCalculator.calculateLayout(dayEvents)
+                                modified
+                            }
+                        }
                         ContinuousTimeGrid(
                             selectedDate = uiState.selectedDate,
-                            eventsByDay = uiState.positionedEventsByDay,
+                            eventsByDay = eventsToRender,
                             is24HourFormat = uiState.is24HourFormat,
                             currentMode = mode,
                             onModeChange = onViewModeSelected,
                             onDateSelected = onDateSelected,
                             onVisibleDateChanged = onVisibleDateChanged,
-                            onEventClick = { /* TODO */ },
+                            onEventClick = { selectedEventForDetails = it },
+                            onTimeSlotClick = { date, time ->
+                                val start = date.atTime(time)
+                                val end = start.plusHours(1)
+                                draftEvent = CalendarEvent(
+                                    id = "draft_${System.currentTimeMillis()}",
+                                    title = "",
+                                    startTime = start,
+                                    endTime = end,
+                                )
+                            },
                             scrollState = timeGridScrollState,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -190,6 +220,30 @@ private fun CalendarContent(
                     showViewMenu = false
                     onOpenSettings()
                 },
+            )
+        }
+
+        selectedEventForDetails?.let { event ->
+            EventDetailsDialog(
+                event = event,
+                onDismiss = { selectedEventForDetails = null },
+                onRsvp = { status ->
+                    onRsvp(event.id, status)
+                    selectedEventForDetails = null
+                }
+            )
+        }
+
+        draftEvent?.let { draft ->
+            com.orblabs.zaped.feature.calendar.components.AddEventBottomSheet(
+                draftEvent = draft,
+                is24HourFormat = uiState.is24HourFormat,
+                availableCalendars = uiState.availableCalendars,
+                onDismissRequest = { draftEvent = null },
+                onSaveEvent = { 
+                    onSaveEvent(it)
+                    draftEvent = null
+                }
             )
         }
     }
