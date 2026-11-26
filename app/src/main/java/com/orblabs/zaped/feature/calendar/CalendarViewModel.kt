@@ -54,6 +54,8 @@ internal data class CalendarUiState(
     val availableCalendars: List<CalendarChoice> = emptyList(),
     /** Events are being fetched for the current window. */
     val isLoading: Boolean = false,
+    /** A pull-to-refresh is in progress. */
+    val isRefreshing: Boolean = false,
 )
 
 /** A calendar the user can create events in. */
@@ -128,6 +130,7 @@ class CalendarViewModel @Inject constructor(
     }
 
     private val isLoading = MutableStateFlow(false)
+    private val isRefreshing = MutableStateFlow(false)
     private val connections = MutableStateFlow<List<CalendarConnection>>(emptyList())
 
     private val messages = Channel<String>(Channel.BUFFERED)
@@ -165,8 +168,10 @@ class CalendarViewModel @Inject constructor(
         selection,
         combine(allEvents, positionedEventsByDay) { events, positioned -> events to positioned },
         writableCalendars,
-        combine(isLoading, _is24HourFormat) { loading, is24Hour -> loading to is24Hour },
-    ) { authState, selection, (eventsList, positioned), writable, (loading, is24Hour) ->
+        combine(isLoading, isRefreshing, _is24HourFormat) { loading, refreshing, is24Hour ->
+            Triple(loading, refreshing, is24Hour)
+        },
+    ) { authState, selection, (eventsList, positioned), writable, (loading, refreshing, is24Hour) ->
         val visibleDates = computeVisibleDates(
             selection.selectedDate,
             selection.viewMode,
@@ -196,6 +201,7 @@ class CalendarViewModel @Inject constructor(
                         .map { CalendarChoice(id = it.calendarId.ifBlank { null }, name = it.calendarName, colorHex = it.colorHex) }
                 },
             isLoading = loading,
+            isRefreshing = refreshing,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -213,11 +219,40 @@ class CalendarViewModel @Inject constructor(
         viewModelScope.launch {
             calendarConnectionRepository.calendarsChanged.collect {
                 calendarConnectionRepository.refresh()
-                loadEvents()
+                reloadCurrentWindow()
             }
         }
         viewModelScope.launch { calendarConnectionRepository.refresh() }
-        loadEvents()
+        reloadCurrentWindow()
+    }
+
+    /** Pull-to-refresh: refetches what is on screen plus the connected calendars. */
+    fun refresh() {
+        isRefreshing.value = true
+        viewModelScope.launch { calendarConnectionRepository.refresh() }
+        reloadCurrentWindow()
+        val job = loadJob
+        if (job == null) isRefreshing.value = false else job.invokeOnCompletion { isRefreshing.value = false }
+    }
+
+    private fun reloadCurrentWindow() {
+        if (_currentViewMode.value == CalendarViewMode.SCHEDULED) {
+            loadSchedule(force = true)
+        } else {
+            loadEvents()
+        }
+    }
+
+    /**
+     * The schedule lists [SCHEDULE_DAYS] days from today in one request (the API's maximum
+     * range), so there is nothing to page in while scrolling.
+     */
+    private fun loadSchedule(force: Boolean = false) {
+        val today = LocalDate.now()
+        // The repository treats the end date as exclusive.
+        val window = today..today.plusDays(SCHEDULE_DAYS)
+        if (!force && requestedWindow == window) return
+        loadEvents(window.start, window.endInclusive)
     }
 
     fun loadEvents(
@@ -246,7 +281,13 @@ class CalendarViewModel @Inject constructor(
         _selectedDate.value = date
         _displayedDate.value = date
         _threeDayAnchor.value = date
-        ensureLoaded(date)
+        // The schedule's window is fixed; it just scrolls to the date.
+        if (_currentViewMode.value != CalendarViewMode.SCHEDULED) ensureLoaded(date)
+    }
+
+    /** The schedule's first visible day changed: only the top bar follows it. */
+    fun setScheduleVisibleDate(date: LocalDate) {
+        _displayedDate.value = date
     }
 
     fun setDisplayedDate(date: LocalDate) {
@@ -257,9 +298,12 @@ class CalendarViewModel @Inject constructor(
     fun setViewMode(mode: CalendarViewMode) {
         _currentViewMode.value = mode
         when (mode) {
-            CalendarViewMode.DAYS_3 -> _threeDayAnchor.value = _selectedDate.value
-            // The agenda always starts at today.
-            CalendarViewMode.SCHEDULED -> ensureLoaded(LocalDate.now())
+            CalendarViewMode.DAYS_3, CalendarViewMode.DAYS_7 -> _threeDayAnchor.value = _selectedDate.value
+            CalendarViewMode.SCHEDULED -> {
+                // The schedule always starts at today.
+                _displayedDate.value = LocalDate.now()
+                loadSchedule()
+            }
             CalendarViewMode.DAY_1 -> Unit
         }
     }
@@ -397,12 +441,16 @@ class CalendarViewModel @Inject constructor(
     companion object {
         /** Days fetched either side of the date on screen; the API allows 62 in total. */
         private const val WINDOW_DAYS = 30L
+
+        /** Days the schedule covers, starting today; the API allows 62 per request. */
+        const val SCHEDULE_DAYS = 62L
         private const val WINDOW_MARGIN_DAYS = 7L
 
         fun computeVisibleDates(selectedDate: LocalDate, mode: CalendarViewMode, threeDayAnchor: LocalDate = selectedDate): List<LocalDate> {
             return when (mode) {
                 CalendarViewMode.DAY_1 -> listOf(selectedDate)
                 CalendarViewMode.DAYS_3 -> (0L..2L).map { threeDayAnchor.plusDays(it) }
+                CalendarViewMode.DAYS_7 -> (0L..6L).map { threeDayAnchor.plusDays(it) }
                 CalendarViewMode.SCHEDULED -> (0L..13L).map { selectedDate.plusDays(it) }
             }
         }

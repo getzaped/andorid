@@ -7,6 +7,8 @@ enum class CalendarViewMode {
     SCHEDULED,
     DAY_1,
     DAYS_3,
+    /** A week, starting on the locale's first day of the week. */
+    DAYS_7,
 }
 
 /**
