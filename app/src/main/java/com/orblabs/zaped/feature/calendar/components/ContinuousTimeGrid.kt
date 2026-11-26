@@ -77,6 +77,13 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import com.orblabs.zaped.theme.Sub2xs
+import com.orblabs.zaped.theme.ZapedCategoryColor
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -97,15 +104,37 @@ private const val MAX_HOUR_HEIGHT = 120f
 /** Selecting a date further away than this jumps instead of scrolling through every day. */
 private const val MAX_ANIMATED_JUMP_PAGES = 10
 
+/** Columns narrower than this get a title-only event block (the week view on phones). */
+private val CompactEventWidth = 64.dp
+
 private fun visibleDaysFor(mode: CalendarViewMode): Float = when (mode) {
     CalendarViewMode.DAY_1 -> 1f
+    CalendarViewMode.DAYS_7 -> 7f
     else -> 3f
 }
 
 private fun hourHeightFor(mode: CalendarViewMode): Float = when (mode) {
     CalendarViewMode.DAY_1 -> 100f
+    CalendarViewMode.DAYS_7 -> 56f
     else -> 72f
 }
+
+private fun pagesPerFling(mode: CalendarViewMode): Int = when (mode) {
+    CalendarViewMode.DAY_1 -> 1
+    CalendarViewMode.DAYS_7 -> 7
+    else -> 3
+}
+
+/** Pinch settles on whichever mode's width is nearest. */
+private fun nearestMode(visibleDays: Float): CalendarViewMode = when {
+    visibleDays < 2f -> CalendarViewMode.DAY_1
+    visibleDays < 5f -> CalendarViewMode.DAYS_3
+    else -> CalendarViewMode.DAYS_7
+}
+
+private val FirstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+
+private fun weekStart(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(FirstDayOfWeek))
 
 private fun <T> zoomSpring() = spring<T>(
     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -185,6 +214,7 @@ fun ContinuousTimeGrid(
     val initialPage = Int.MAX_VALUE / 2
     val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
     fun dateForPage(page: Int): LocalDate = anchorDate.plusDays((page - initialPage).toLong())
+    fun pageFor(date: LocalDate): Int = initialPage + ChronoUnit.DAYS.between(anchorDate, date).toInt()
 
     // Report the leftmost settled day (drives the top bar title). In day view the visible
     // day *is* the selection, so swiping moves it along.
@@ -192,19 +222,39 @@ fun ContinuousTimeGrid(
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val date = dateForPage(page)
             onVisibleDateChangedState(date)
-            if (currentModeState == CalendarViewMode.DAY_1 && date != selectedDateState) {
-                onDateSelectedState(date)
+            when (currentModeState) {
+                CalendarViewMode.DAY_1 -> if (date != selectedDateState) onDateSelectedState(date)
+                // A week view always shows whole weeks: a drag that stopped mid-week
+                // settles onto the nearest week start.
+                CalendarViewMode.DAYS_7 -> {
+                    val start = weekStart(date)
+                    val daysIn = ChronoUnit.DAYS.between(start, date).toInt()
+                    if (daysIn != 0) {
+                        val target = if (daysIn <= 3) start else start.plusDays(7)
+                        pagerState.animateScrollToPage(pageFor(target))
+                    }
+                }
+                else -> Unit
             }
         }
+    }
+
+    // Entering the week view lines the grid up with the start of the week.
+    LaunchedEffect(currentMode) {
+        if (currentMode != CalendarViewMode.DAYS_7) return@LaunchedEffect
+        val target = pageFor(weekStart(dateForPage(pagerState.currentPage)))
+        if (target != pagerState.currentPage) pagerState.animateScrollToPage(target)
     }
 
     // Bring the selected date into view, but only if it isn't on screen already: changing
     // mode or tapping a visible day shouldn't yank the pager around.
     LaunchedEffect(selectedDate, jumpRequest) {
-        val target = initialPage + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+        val selectedPage = pageFor(selectedDate)
         val first = pagerState.currentPage
         val visibleCount = ceil(visibleDaysAnim.targetValue).toInt().coerceAtLeast(1)
-        if (target in first until first + visibleCount) return@LaunchedEffect
+        if (selectedPage in first until first + visibleCount) return@LaunchedEffect
+        // In the week view, bring in the whole week containing the date.
+        val target = if (currentModeState == CalendarViewMode.DAYS_7) pageFor(weekStart(selectedDate)) else selectedPage
         if (abs(target - first) > MAX_ANIMATED_JUMP_PAGES) {
             pagerState.scrollToPage(target)
         } else {
@@ -261,11 +311,7 @@ fun ContinuousTimeGrid(
                         if (zoomed) {
                             // Settle on the nearest mode. Animate explicitly: if the mode
                             // doesn't change, nothing else would snap the zoom back.
-                            val closest = if (visibleDaysAnim.value < 2f) {
-                                CalendarViewMode.DAY_1
-                            } else {
-                                CalendarViewMode.DAYS_3
-                            }
+                            val closest = nearestMode(visibleDaysAnim.value)
                             coroutineScope.launch { visibleDaysAnim.animateTo(visibleDaysFor(closest), zoomSpring()) }
                             coroutineScope.launch { hourHeightAnim.animateTo(hourHeightFor(closest), zoomSpring()) }
                             if (closest != currentModeState) onModeChangeState(closest)
@@ -277,7 +323,7 @@ fun ContinuousTimeGrid(
             val dayWidthPx = if (maxW > 0) maxW / visibleDaysAnim.value else 1f
             val dayWidthDp = with(density) { dayWidthPx.toDp() }
             val hourHeightDp = hourHeightAnim.value.dp
-            val pagesPerFling = if (currentMode == CalendarViewMode.DAY_1) 1 else 3
+            val pagesPerFling = pagesPerFling(currentMode)
 
             HorizontalPager(
                 state = pagerState,
@@ -362,20 +408,30 @@ fun ContinuousTimeGrid(
                                     else -> ZapedEventState.DEFAULT
                                 }
 
-                                ZapedEventBlock(
-                                    title = event.title.ifBlank { "New event" },
-                                    timeRange = "${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}",
-                                    categoryColor = event.eventCategoryColor(),
-                                    state = state,
-                                    modifier = Modifier
-                                        .offset(x = startOffset, y = topOffset)
-                                        .width(eventWidth)
-                                        .height(height)
-                                        .padding(end = 2.dp, bottom = 2.dp)
-                                        .clip(RoundedCornerShape(RadiusButton))
-                                        .clickable(enabled = !isDraft && !isPending) { onEventClick(event) },
-                                    isShort = height < 50.dp
-                                )
+                                val blockModifier = Modifier
+                                    .offset(x = startOffset, y = topOffset)
+                                    .width(eventWidth)
+                                    .height(height)
+                                    .padding(end = 2.dp, bottom = 2.dp)
+                                    .clip(RoundedCornerShape(RadiusButton))
+                                    .clickable(enabled = !isDraft && !isPending) { onEventClick(event) }
+                                if (eventWidth < CompactEventWidth) {
+                                    CompactEventBlock(
+                                        title = event.title.ifBlank { "New event" },
+                                        categoryColor = event.eventCategoryColor(),
+                                        state = state,
+                                        modifier = blockModifier,
+                                    )
+                                } else {
+                                    ZapedEventBlock(
+                                        title = event.title.ifBlank { "New event" },
+                                        timeRange = "${event.startTime.format(timeFormatter)} – ${event.endTime.format(timeFormatter)}",
+                                        categoryColor = event.eventCategoryColor(),
+                                        state = state,
+                                        modifier = blockModifier,
+                                        isShort = height < 50.dp
+                                    )
+                                }
                             }
 
                             if (isToday) {
@@ -393,6 +449,41 @@ fun ContinuousTimeGrid(
                 }
             }
         }
+    }
+}
+
+/**
+ * Title-only block for narrow columns: a thin colour bar and as much of the title as fits,
+ * wrapping instead of truncating to a few letters.
+ */
+@Composable
+private fun CompactEventBlock(
+    title: String,
+    categoryColor: ZapedCategoryColor,
+    state: ZapedEventState,
+    modifier: Modifier = Modifier,
+) {
+    val zapedColors = LocalZapedColors.current
+    val isDraft = state == ZapedEventState.DRAFT
+    val background = if (isDraft) zapedColors.aiLighter else categoryColor.bg
+    val bar = if (isDraft) zapedColors.aiBase else categoryColor.bar
+    val outlined = state == ZapedEventState.SELECTED || isDraft
+    Box(
+        modifier = modifier
+            .alpha(if (state == ZapedEventState.PAST) 0.55f else 1f)
+            .background(background)
+            .then(if (outlined) Modifier.border(1.dp, bar, RoundedCornerShape(RadiusButton)) else Modifier)
+            .drawBehind {
+                drawRect(color = bar, size = size.copy(width = 2.dp.toPx()))
+            }
+            .padding(start = 5.dp, end = 2.dp, top = 3.dp),
+    ) {
+        Text(
+            text = title,
+            style = Sub2xs,
+            color = if (isDraft) zapedColors.aiFg else categoryColor.fg,
+            overflow = TextOverflow.Clip,
+        )
     }
 }
 

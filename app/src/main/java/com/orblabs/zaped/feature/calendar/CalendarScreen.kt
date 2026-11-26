@@ -79,6 +79,8 @@ fun CalendarScreen(
         onSaveEvent = viewModel::addEvent,
         onUpdateEvent = viewModel::updateEvent,
         onDeleteEvent = viewModel::deleteEvent,
+        onRefresh = viewModel::refresh,
+        onScheduleVisibleDateChanged = viewModel::setScheduleVisibleDate,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -102,6 +104,8 @@ private fun CalendarContent(
     onSaveEvent: (CalendarEvent) -> Unit,
     onUpdateEvent: (String, CalendarEvent) -> Unit,
     onDeleteEvent: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onScheduleVisibleDateChanged: (LocalDate) -> Unit,
     onOpenSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -162,6 +166,11 @@ private fun CalendarContent(
                             },
                             onEventClick = openDetails,
                             state = agendaScrollState,
+                            endDate = LocalDate.now().plusDays(CalendarViewModel.SCHEDULE_DAYS - 1),
+                            isLoading = uiState.isLoading,
+                            isRefreshing = uiState.isRefreshing,
+                            onRefresh = onRefresh,
+                            onVisibleDateChanged = onScheduleVisibleDateChanged,
                             scrollToDate = uiState.selectedDate,
                             scrollRequest = jumpRequest,
                             modifier = Modifier.fillMaxSize()
@@ -208,7 +217,7 @@ private fun CalendarContent(
                 }
 
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = uiState.isLoading,
+                    visible = uiState.isLoading && !uiState.isRefreshing,
                     enter = fadeIn(tween(150, delayMillis = 300)),
                     exit = fadeOut(tween(200)),
                     modifier = Modifier.align(Alignment.TopCenter),
