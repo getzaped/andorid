@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.orblabs.zaped.theme.LocalZapedColors
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -44,7 +45,18 @@ fun MonthCalendarView(
 
     val pagerState = rememberPagerState(initialPage = initialPage) { Int.MAX_VALUE }
 
+    val visibleMonth = anchorMonth.plusMonths((pagerState.currentPage - initialPage).toLong())
+    val monthTitleFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()) }
+
     Column(modifier = modifier.fillMaxSize().background(zapedColors.bgWhite0).padding(bottom = 120.dp)) {
+        Text(
+            text = visibleMonth.format(monthTitleFormatter),
+            style = MaterialTheme.typography.titleMedium,
+            color = zapedColors.textStrong950,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
+        )
+
         // Days of week header
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),

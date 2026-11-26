@@ -41,6 +41,12 @@ data class UpdateCalendarEventRequest(
     @SerialName("responseStatus") val responseStatus: String? = null,
 )
 
+/** Body of `POST /v1/calendar/events/{id}/respond`; [response] is `ACCEPTED`, `TENTATIVE` or `DECLINED`. */
+@Serializable
+data class RespondCalendarEventRequest(
+    @SerialName("response") val response: String,
+)
+
 @Serializable
 data class DeleteCalendarEventResponse(
     @SerialName("id") val id: String,
