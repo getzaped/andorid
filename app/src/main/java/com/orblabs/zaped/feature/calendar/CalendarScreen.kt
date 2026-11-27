@@ -169,6 +169,8 @@ private fun CalendarContent(
                             endDate = LocalDate.now().plusDays(CalendarViewModel.SCHEDULE_DAYS - 1),
                             isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
+                            hasConnectedCalendars = uiState.hasConnectedCalendars,
+                            onGoToIntegrations = onOpenSettings,
                             onRefresh = onRefresh,
                             onVisibleDateChanged = onScheduleVisibleDateChanged,
                             scrollToDate = uiState.selectedDate,

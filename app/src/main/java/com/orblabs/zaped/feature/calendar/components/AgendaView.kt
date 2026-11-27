@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,11 +63,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.orblabs.zaped.R
 import com.orblabs.zaped.components.ZapedCurrentTimeIndicator
 import com.orblabs.zaped.data.model.CalendarEvent
 import com.orblabs.zaped.data.model.eventCategoryColor
@@ -75,6 +79,7 @@ import com.orblabs.zaped.theme.LocalZapedColors
 import com.orblabs.zaped.theme.RadiusButton
 import com.orblabs.zaped.theme.RadiusCheck
 import com.orblabs.zaped.theme.Sub2xs
+import com.orblabs.zaped.theme.ZapedTheme
 import com.orblabs.zaped.theme.ZapedTypography
 import java.time.Duration
 import java.time.LocalDate
@@ -133,6 +138,8 @@ fun AgendaView(
     endDate: LocalDate = LocalDate.now().plusDays(61),
     isLoading: Boolean = false,
     isRefreshing: Boolean = false,
+    hasConnectedCalendars: Boolean = true,
+    onGoToIntegrations: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onVisibleDateChanged: (LocalDate) -> Unit = {},
     scrollToDate: LocalDate? = null,
@@ -174,7 +181,28 @@ fun AgendaView(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
     ) {
-        if (isLoading && eventsByDay.isEmpty()) {
+        if (!hasConnectedCalendars) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Image(
+                    painter = painterResource(id = com.orblabs.zaped.theme.R.drawable.zaped_logo_monochrome),
+                    contentDescription = null,
+                    modifier = Modifier.size(88.dp),
+                )
+                Text(
+                    text = "No calendars connected",
+                    style = ZapedTypography.titleMedium,
+                    color = LocalZapedColors.current.textStrong950,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                TextButton(onClick = onGoToIntegrations) {
+                    Text(text = "Go to Integrations", color = LocalZapedColors.current.primaryBase)
+                }
+            }
+        } else if (isLoading && eventsByDay.isEmpty()) {
             ScheduleSkeleton()
         } else {
             LazyColumn(
@@ -187,7 +215,7 @@ fun AgendaView(
                         val itemModifier = Modifier.animateItem()
                         when (row) {
                             is ScheduleRow.Month -> MonthDivider(row.month, itemModifier)
-                            is ScheduleRow.End -> EndRow(row.lastDay, itemModifier)
+                            is ScheduleRow.End -> null
                             is ScheduleRow.Day -> DayRow(
                                 day = row.day,
                                 events = row.events,
@@ -580,4 +608,57 @@ private val VideoIcon: ImageVector by lazy {
             moveTo(16f, 10.5f); lineTo(21f, 7.5f); lineTo(21f, 16.5f); lineTo(16f, 13.5f)
         }
     }.build()
+}
+
+@Composable
+@Preview(showBackground = true)
+private fun AgendaViewPreview() {
+    ZapedTheme {
+        val today = LocalDate.now()
+        val mockEvents = mapOf(
+            today to listOf(
+                CalendarEvent(
+                    id = "1",
+                    title = "Team Standup",
+                    startTime = today.atTime(10, 0),
+                    endTime = today.atTime(10, 30),
+                ),
+                CalendarEvent(
+                    id = "2",
+                    title = "Design Sync",
+                    startTime = today.atTime(14, 0),
+                    endTime = today.atTime(15, 0),
+                )
+            ),
+            today.plusDays(1) to listOf(
+                CalendarEvent(
+                    id = "3",
+                    title = "Project Planning",
+                    startTime = today.plusDays(1).atTime(11, 0),
+                    endTime = today.plusDays(1).atTime(12, 30),
+                )
+            )
+        )
+
+        AgendaView(
+            eventsByDay = mockEvents,
+            is24HourFormat = false,
+            onAddEventClick = {},
+            onEventClick = {},
+        )
+    }
+}
+
+@Composable
+@Preview(showBackground = true)
+private fun AgendaViewEmptyPreview() {
+    ZapedTheme {
+        AgendaView(
+            eventsByDay = emptyMap(),
+            is24HourFormat = false,
+            onAddEventClick = {},
+            onEventClick = {},
+            hasConnectedCalendars = false,
+        )
+    }
 }

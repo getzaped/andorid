@@ -1,32 +1,32 @@
 # Graph Report - android  (2026-11-26)
 
 ## Corpus Check
-- 132 files · ~42,533 words
+- 135 files · ~52,836 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 54 file(s) not represented in the graph (top: .xml 22, .keep 10, (none) 8)
-- WARNING: 54 of 188 files seen (29%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 54 of 191 files seen (28%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 1396 nodes · 3707 edges · 88 communities (36 shown, 52 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 19 edges (avg confidence: 0.85)
+- 1587 nodes · 4347 edges · 97 communities (42 shown, 55 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0bb0ec47`
+- Built from commit: `8ac8dfc8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- KtorClientFactory.kt
-- AuthRepositoryTest.kt
+- SecureStorage
+- AddEventBottomSheet.kt
 - AppPreferencesImplTest.kt
 - FakeSharedPreferences
 - App Instrumented Tests
-- TodoDto
+- CalendarEvent
 - Material 3 Theme
 - CalendarEvent
 - Navigation Keys
-- alignment
+- AiHabitInput.kt
 - CalendarViewMenu.kt
 - App Unit Tests
 - Core Unit Tests
@@ -35,95 +35,96 @@
 - ZapedBottomBar.kt
 - Elevation.kt
 - ZapedEventBlock.kt
-- FakeSecureStorage
-- ContinuousTimeGrid.kt
-- Composable
+- StorageModule.kt
+- AskAiViewModel.kt
+- TasksViewModel.kt
 - MainNavKey.kt
-- NetworkResult
-- TimeGrid.kt
+- safeApiCall
+- TimeGrid
 - AuthRepository
 - AskAiModal
 - storage/ExampleUnitTest.kt
-- MonthCalendarView.kt
-- CalendarConnectionApiService.kt
-- NetworkModule.kt
-- safeApiCall
+- TodoRepository
+- TasksScreen.kt
+- SignUpScreen.kt
 - safeApiCall
 - network/ExampleUnitTest.kt
 - DummySecureStorage
-- NetworkModule.kt
-- FakeSecureStorage
-- DateNavigationStrip.kt
-- MainActivity.kt
-- CalendarScreen.kt
+- SecureStorage
+- TasksScreen.kt
+- ZapedTheme
+- CalendarViewMode
 - ZapedEventState
-- CalendarContent
-- SignUpScreen.kt
-- CalendarContent
-- CalendarViewMenu
-- AgendaView
+- Composable
+- ZapedTheme
+- CalendarScreen.kt
+- CalendarViewMode
+- CalendarViewModel
 - test.kt
 - CalendarViewModelTest
-- DateNavigationStrip
-- AppModule.kt
-- EventDetailsDialog
-- AgendaView.kt
-- AddEventBottomSheet
+- SettingsViewModel.kt
+- GoogleSignInHelper.kt
+- SettingsScreen.kt
+- ZapedCurrentTimeIndicator.kt
+- .calculateLayout
+- KtorClientFactory.kt
 - ContinuousTimeGrid
-- ZapedApp.kt
+- GoogleSignInHelper.kt
+- ZapedButtons.kt
+- CalendarConnection
+- SettingsScreen.kt
+- TasksViewModelTest.kt
+- FakeSecureStorage
 - data/ExampleUnitTest.kt
 - ApiEndpoints.kt
+- CalendarViewModel.kt
+- TaskGroupKind
+- ZapedApplication.kt
 - IdToken
+- RememberNow.kt
 - update_ktor.sh
-- LoginRequest
+- AuthModule.kt
+- IntegrationsState
+- TaskFilter
 - RootViewModel.kt
-- Composable
-- AuthRepositoryTest
-- ZapedEventState
+- AuthRepositoryTest.kt
+- CalendarViewMode
 - EmailValidator
-- SettingsScreen.kt
+- CalendarConnectionRepository.kt
 - DataModule.kt
 - launch
 - SignUpViewModel
-- Type.kt
 - generateDateItems
+- AuthErrorFormatter.kt
 
 ## God Nodes (most connected - your core abstractions)
-1. `NetworkResult` - 94 edges
-2. `CalendarEvent` - 39 edges
-3. `CalendarViewMode` - 24 edges
-4. `CalendarViewModel` - 23 edges
-5. `AuthState` - 23 edges
-6. `CalendarEventDto` - 23 edges
-7. `SecureStorage` - 22 edges
-8. `TasksViewModel` - 21 edges
-9. `safeApiCall()` - 21 edges
-10. `AuthRepository` - 20 edges
+1. `NetworkResult` - 106 edges
+2. `CalendarEvent` - 51 edges
+3. `CalendarViewModel` - 41 edges
+4. `AskAiViewModel` - 38 edges
+5. `CalendarViewMode` - 30 edges
+6. `TasksViewModel` - 26 edges
+7. `CalendarEventDto` - 25 edges
+8. `safeApiCall()` - 24 edges
+9. `TodoDto` - 23 edges
+10. `AuthRepository` - 22 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `MainActivity` --references--> `CalendarConnectionRepository`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/MainActivity.kt → core/data/src/main/java/com/orblabs/zaped/data/repository/CalendarConnectionRepository.kt
-- `AskAiModal()` --calls--> `ZapedEventBlock()`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiModal.kt → core/theme/src/main/java/com/orblabs/zaped/components/ZapedEventBlock.kt
-- `AskAiModal()` --calls--> `ZapedTaskRow()`  [EXTRACTED]
-  app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiModal.kt → core/theme/src/main/java/com/orblabs/zaped/components/ZapedTaskRow.kt
 - `AskAiViewModel` --references--> `CalendarRepository`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiViewModel.kt → core/data/src/main/java/com/orblabs/zaped/data/repository/CalendarRepository.kt
 - `AskAiViewModel` --references--> `TodoRepository`  [EXTRACTED]
   app/src/main/java/com/orblabs/zaped/feature/askAi/AskAiViewModel.kt → core/data/src/main/java/com/orblabs/zaped/data/repository/TodoRepository.kt
+- `SignInScreen()` --calls--> `ZapedHeaderLogo()`  [EXTRACTED]
+  app/src/main/java/com/orblabs/zaped/feature/auth/SignInScreen.kt → core/theme/src/main/java/com/orblabs/zaped/components/ZapedHeaderLogo.kt
+- `SignInScreenPreview()` --calls--> `ZapedTheme()`  [EXTRACTED]
+  app/src/main/java/com/orblabs/zaped/feature/auth/SignInScreen.kt → core/theme/src/main/java/com/orblabs/zaped/theme/Theme.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (88 total, 52 thin omitted)
-
-### Community 0 - "KtorClientFactory.kt"
-Cohesion: 0.06
-Nodes (4): KtorClientFactory, FakeSecureStorage, KtorAuthPluginTest, SecureStorage
-
-### Community 1 - "AuthRepositoryTest.kt"
-Cohesion: 0.13
-Nodes (3): FakeAppPreferences, FakeZapedDatabase, AppPreferences
+## Communities (97 total, 55 thin omitted)
 
 ### Community 4 - "FakeSharedPreferences"
 Cohesion: 0.08
@@ -133,9 +134,9 @@ Nodes (4): EncryptedStorageImpl, EncryptedStorageImplTest, FakeSharedPreferences
 Cohesion: 0.10
 Nodes (5): ExampleInstrumentedTest, ExampleInstrumentedTest, ExampleInstrumentedTest, ExampleInstrumentedTest, ExampleInstrumentedTest
 
-### Community 6 - "TodoDto"
-Cohesion: 0.14
-Nodes (5): TasksViewModelTest, FakeTodoApiService, TodoApiService, CreateTodoRequest, TodoDto
+### Community 6 - "CalendarEvent"
+Cohesion: 0.19
+Nodes (7): FakeTodoApiService, KtorTodoApiService, TodoApiService, CreateTodoRequest, TodoDto, ToggleTodoRequest, safeApiCall()
 
 ### Community 7 - "Material 3 Theme"
 Cohesion: 0.50
@@ -143,143 +144,175 @@ Nodes (3): Codebase Navigation & Search Rules, graphify, Zaped (Android)
 
 ### Community 8 - "CalendarEvent"
 Cohesion: 0.06
-Nodes (24): CalendarUiState, CalendarViewModel, initials(), EventLayoutCalculator, CalendarViewMode, DAY_1, DAYS_3, SCHEDULED (+16 more)
+Nodes (34): AgendaView(), buildScheduleRows(), DateLabel(), DayRow(), EndRow(), MonthDivider(), NowLine(), ScheduleEventCard() (+26 more)
 
 ### Community 9 - "Navigation Keys"
 Cohesion: 0.46
 Nodes (5): ZapedNavKey, Main, SignIn, SignUp, Welcome
 
-### Community 10 - "alignment"
-Cohesion: 0.17
-Nodes (3): ZapedHeaderLogo(), ZapedTaskMetaTag(), ZapedTaskRow()
-
 ### Community 21 - "eventCategoryColor"
-Cohesion: 0.12
-Nodes (8): eventCategoryColor(), forCategory(), parseCalendarColor(), EventColorsTest, ZapedEventPopover(), ZapedCategoryColor, ZapedCategoryColors, ZapedColors
+Cohesion: 0.09
+Nodes (14): AddEventBottomSheet(), CalendarDot(), durationLabel(), DurationPill(), EventChip(), EventTimePickerDialog(), eventCategoryColor(), forCategory() (+6 more)
 
 ### Community 22 - "ZapedBottomBar.kt"
-Cohesion: 0.22
+Cohesion: 0.12
 Nodes (7): NetworkError, HttpError, NetworkUnavailable, SerializationError, Unauthorized, UnknownError, Error
 
 ### Community 24 - "ZapedEventBlock.kt"
-Cohesion: 0.16
-Nodes (4): ZapedEmptyState(), ZapedToast(), ZapedQuickAddContainer(), ZapedUpNextCard()
+Cohesion: 0.11
+Nodes (11): ZapedContextMenu(), ZapedMenuDivider(), ZapedMenuGroup(), ZapedMenuItem(), ZapedBadge(), ZapedSegmentedControl(), ZapedStatusDot(), ZapedEmptyState() (+3 more)
 
-### Community 25 - "FakeSecureStorage"
+### Community 25 - "StorageModule.kt"
 Cohesion: 0.08
 Nodes (5): TaskDao, TaskDao, TaskEntity, ZapedDatabase, StorageModule
 
-### Community 26 - "ContinuousTimeGrid.kt"
-Cohesion: 0.05
-Nodes (15): AskAiUiState, AskAiViewModel, ChatMessage, MessageSender, AI, USER, RenderableUi, EventCard (+7 more)
+### Community 26 - "AskAiViewModel.kt"
+Cohesion: 0.07
+Nodes (15): AiAction, Kind, EVENT_ADDED, EVENT_DELETED, EVENT_UPDATED, TASK_ADDED, TASK_COMPLETED, TASK_DELETED (+7 more)
 
-### Community 27 - "Composable"
-Cohesion: 0.53
-Nodes (4): ZapedContextMenu(), ZapedMenuDivider(), ZapedMenuGroup(), ZapedMenuItem()
-
-### Community 29 - "NetworkResult"
+### Community 27 - "TasksViewModel.kt"
 Cohesion: 0.15
-Nodes (9): FakeCalendarApiService, CalendarApiService, KtorCalendarApiService, AttendeeDto, CalendarEventDto, CalendarEventTimesDto, CreateCalendarEventRequest, DeleteCalendarEventResponse (+1 more)
+Nodes (7): TaskDraft, TaskPriority, TasksMessage, Deleted, Info, TasksUiState, TasksViewModel
 
-### Community 30 - "TimeGrid.kt"
-Cohesion: 0.20
-Nodes (3): TimeAxis(), TimeGrid(), ZapedEventBlock()
+### Community 29 - "safeApiCall"
+Cohesion: 0.13
+Nodes (11): FakeCalendarApiService, FakeCalendarApiService, CalendarApiService, KtorCalendarApiService, AttendeeDto, CalendarEventDto, CalendarEventTimesDto, CreateCalendarEventRequest (+3 more)
+
+### Community 31 - "AuthRepository"
+Cohesion: 0.24
+Nodes (3): AuthFormState, runAuth(), AuthRepository
 
 ### Community 32 - "AskAiModal"
-Cohesion: 0.09
-Nodes (18): AiHabitInput(), AiHabitInputActions(), AiHabitInputText(), AiHabitInputWand(), AskAiModal(), SuggestionChip(), MainScreen(), ZapedAiChatBubbleBot() (+10 more)
+Cohesion: 0.06
+Nodes (28): AiHabitInput(), AiHabitInputActions(), AiHabitInputText(), AiHabitInputWand(), ActionCard(), AiMark(), AiReply(), AskAiModal() (+20 more)
 
-### Community 35 - "MonthCalendarView.kt"
-Cohesion: 0.16
-Nodes (6): FakeCalendarApiService, Task, TodoRepository, TodoRepositoryImpl, NetworkResult, Success
+### Community 35 - "TodoRepository"
+Cohesion: 0.17
+Nodes (6): Task, TodoRepository, TodoRepositoryImpl, NetworkResult, Success, UpdateTodoRequest
 
-### Community 36 - "CalendarConnectionApiService.kt"
+### Community 36 - "TasksScreen.kt"
 Cohesion: 0.27
 Nodes (8): CalendarConnectionApiService, KtorCalendarConnectionApiService, CalendarConnectCompleteRequest, CalendarConnectionDto, CalendarConnectOutcomeDto, CalendarConnectRequest, CalendarConnectResponse, ConnectedCalendarDto
 
 ### Community 38 - "safeApiCall"
-Cohesion: 0.20
-Nodes (3): AuthApiService, KtorAuthApiService, AuthResponse
+Cohesion: 0.19
+Nodes (11): AuthApiService, KtorAuthApiService, AuthResponse, IdToken, IdTokenUser, IdTokenUserName, LoginRequest, SessionResponse (+3 more)
 
-### Community 42 - "NetworkModule.kt"
-Cohesion: 0.18
-Nodes (3): Authenticated, UserProfile, AuthRepositoryImpl
+### Community 41 - "DummySecureStorage"
+Cohesion: 0.14
+Nodes (3): AuthApiServiceTest, DummySecureStorage, main()
+
+### Community 42 - "SecureStorage"
+Cohesion: 0.17
+Nodes (3): UserProfile, AuthRepositoryImpl, AppPreferences
+
+### Community 46 - "ZapedTheme"
+Cohesion: 0.09
+Nodes (10): DateNavigationStrip(), DateStripItem, Day1ItemCell(), Day1NavigationStripPreview(), Day3ItemCell(), Day3NavigationStripPreview(), ViewModeSelector(), ViewModeSelectorPreview() (+2 more)
+
+### Community 47 - "CalendarViewMode"
+Cohesion: 0.15
+Nodes (7): Selection, GridAgendaTransition(), CalendarViewMode, DAY_1, DAYS_3, DAYS_7, SCHEDULED
 
 ### Community 48 - "ZapedEventState"
-Cohesion: 0.18
-Nodes (5): FakeAuthRepository, AuthState, Error, Loading, Unauthenticated
+Cohesion: 0.17
+Nodes (6): FakeAuthRepository, AuthState, Authenticated, Error, Loading, Unauthenticated
 
-### Community 49 - "CalendarContent"
-Cohesion: 0.07
-Nodes (28): AddTaskBottomSheet(), AddTaskButton(), ChipButton(), EmptyTasksState(), OverdueTag(), placeholderIcon(), PriorityTag(), TaskCheckCircle() (+20 more)
+### Community 49 - "Composable"
+Cohesion: 0.23
+Nodes (18): AddTaskButton(), EmptyTasksState(), placeholderIcon(), priorityColor(), SelectChip(), SheetSection(), SwipeableTaskRow(), TaskCheckCircle() (+10 more)
 
-### Community 50 - "SignUpScreen.kt"
-Cohesion: 0.09
-Nodes (12): SignInScreen(), SignInScreenPreview(), SignUpScreen(), SignUpScreenPreview(), SignUpScreenPreviewDark(), ZapedButtonGhost(), ZapedButtonGoogle(), ZapedButtonLighter() (+4 more)
+### Community 50 - "ZapedTheme"
+Cohesion: 0.11
+Nodes (11): SignInScreen(), SignInScreenPreview(), SignUpScreen(), SignUpScreenPreview(), SignUpScreenPreviewDark(), ZapedButtonGhost(), ZapedButtonGoogle(), ZapedButtonLighter() (+3 more)
 
-### Community 51 - "CalendarContent"
-Cohesion: 0.24
-Nodes (4): CalendarContent(), CalendarScreen(), MonthCalendarView(), ZapedTopBar()
+### Community 51 - "CalendarScreen.kt"
+Cohesion: 0.11
+Nodes (6): agendaDays(), CalendarContent(), CalendarScreen(), newDraftEvent(), MonthCalendarView(), ZapedTopBar()
 
-### Community 52 - "CalendarViewMenu"
+### Community 52 - "CalendarViewMode"
 Cohesion: 0.31
 Nodes (6): CalendarViewMenu(), CalendarViewMenuPreview(), CalendarViewMenuRow(), CalendarViewMenuTrigger(), menuIcon(), triggerLabel()
 
-### Community 53 - "AgendaView"
-Cohesion: 0.33
-Nodes (5): AgendaDateHeader(), AgendaEmptyDayState(), AgendaView(), HistoricalEmptyDayIndicator(), NowIndicator()
+### Community 59 - "SettingsViewModel.kt"
+Cohesion: 0.17
+Nodes (4): SettingsEffect, OpenUrl, ShowMessage, SettingsViewModel
 
-### Community 59 - "DateNavigationStrip"
-Cohesion: 0.44
-Nodes (6): DateNavigationStrip(), DateStripItem, Day1ItemCell(), Day1NavigationStripPreview(), Day3ItemCell(), Day3NavigationStripPreview()
+### Community 61 - "SettingsScreen.kt"
+Cohesion: 0.24
+Nodes (13): Badge(), calendarCountLabel(), ConnectionCard(), IntegrationButton(), SectionContainer(), SectionTitle(), SegmentedControl(), SettingsAppearanceSection() (+5 more)
 
-### Community 61 - "EventDetailsDialog"
-Cohesion: 0.43
-Nodes (4): AttendeeRow(), EventDetailsDialog(), rememberColor(), RsvpButton()
+### Community 63 - ".calculateLayout"
+Cohesion: 0.23
+Nodes (3): EventLayoutCalculator, PositionedCalendarEvent, EventLayoutCalculatorTest
 
-### Community 69 - "ZapedApp.kt"
-Cohesion: 0.14
+### Community 65 - "ContinuousTimeGrid"
+Cohesion: 0.20
+Nodes (10): CompactEventBlock(), ContinuousTimeGrid(), DayHeader(), hourHeightFor(), nearestMode(), pagesPerFling(), TimeAxis(), visibleDaysFor() (+2 more)
+
+### Community 66 - "GoogleSignInHelper.kt"
+Cohesion: 0.15
+Nodes (5): GoogleSignInHelper, GoogleSignInResult, Cancelled, Failure, Success
+
+### Community 68 - "CalendarConnection"
+Cohesion: 0.17
+Nodes (11): SettingsScreenPreview(), CalendarAccessRole, FREE_BUSY, OWNER, READER, WRITER, CalendarConnection, CalendarConnectionStatus (+3 more)
+
+### Community 69 - "SettingsScreen.kt"
+Cohesion: 0.12
 Nodes (5): WelcomeScreen(), WelcomeScreenPreview(), startDestination(), ZapedApp(), ZapedNavHost()
+
+### Community 74 - "CalendarViewModel.kt"
+Cohesion: 0.21
+Nodes (5): CalendarChoice, CalendarUiState, initials(), DateHeader, dateHeader()
+
+### Community 76 - "TaskGroupKind"
+Cohesion: 0.17
+Nodes (9): TaskGroup, TaskGroupKind, COMPLETED, NO_DATE, OVERDUE, TODAY, TOMORROW, UPCOMING (+1 more)
 
 ### Community 78 - "IdToken"
 Cohesion: 0.67
 Nodes (3): IdToken, main(), SocialLoginRequest
 
-### Community 82 - "LoginRequest"
-Cohesion: 0.48
-Nodes (8): IdToken, IdTokenUser, IdTokenUserName, LoginRequest, SessionResponse, SignupRequest, SocialLoginRequest, UserDto
+### Community 84 - "IntegrationsState"
+Cohesion: 0.50
+Nodes (4): IntegrationsState, Failed, Loaded, Loading
 
-### Community 88 - "Composable"
-Cohesion: 0.53
-Nodes (3): ZapedBadge(), ZapedSegmentedControl(), ZapedStatusDot()
+### Community 85 - "TaskFilter"
+Cohesion: 0.50
+Nodes (4): TaskFilter, ALL, OVERDUE, TODAY
 
-### Community 90 - "ZapedEventState"
-Cohesion: 0.33
-Nodes (6): ZapedEventState, DEFAULT, DRAFT, PAST, SELECTED, TENTATIVE
+### Community 89 - "AuthRepositoryTest.kt"
+Cohesion: 0.10
+Nodes (5): AuthRepositoryTest, FakeAppPreferences, FakeAuthApiService, FakeSecureStorage, FakeZapedDatabase
 
-### Community 97 - "SettingsScreen.kt"
-Cohesion: 0.05
-Nodes (39): Badge(), calendarCountLabel(), ConnectionCard(), IntegrationButton(), SectionContainer(), SectionTitle(), SegmentedControl(), SettingsAppearanceSection() (+31 more)
+### Community 90 - "CalendarViewMode"
+Cohesion: 0.22
+Nodes (7): ZapedEventBlock(), ZapedEventState, DEFAULT, DRAFT, PAST, SELECTED, TENTATIVE
+
+### Community 97 - "CalendarConnectionRepository.kt"
+Cohesion: 0.14
+Nodes (7): CalendarConnectOutcome, Connected, Denied, Failed, CalendarConnectReturn, CalendarConnectionRepository, CalendarConnectionRepositoryImpl
 
 ## Knowledge Gaps
-- **46 isolated node(s):** `USER`, `AI`, `Cancelled`, `SCHEDULED`, `DAY_1` (+41 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 304 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **52 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **56 isolated node(s):** `TASK_ADDED`, `TASK_COMPLETED`, `TASK_REOPENED`, `TASK_DELETED`, `EVENT_ADDED` (+51 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 344 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **55 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `NetworkResult` connect `MonthCalendarView.kt` to `KtorClientFactory.kt`, `SettingsScreen.kt`, `AuthRepositoryTest.kt`, `CalendarConnectionApiService.kt`, `TodoDto`, `safeApiCall`, `CalendarEvent`, `safeApiCall`, `NetworkModule.kt`, `CalendarViewModelTest.kt`, `CalendarContent`, `LoginRequest`, `ZapedBottomBar.kt`, `AuthRepositoryTest`, `ContinuousTimeGrid.kt`, `NetworkResult`, `SafeApiCall.kt`?**
-  _High betweenness centrality (0.172) - this node is a cross-community bridge._
+- **Why does `NetworkResult` connect `TodoRepository` to `SecureStorage`, `CalendarConnectionRepository.kt`, `CalendarConnection`, `TasksScreen.kt`, `TasksViewModelTest.kt`, `CalendarEvent`, `safeApiCall`, `SettingsViewModel.kt`, `CalendarViewModel.kt`, `CalendarViewModelTest.kt`, `SecureStorage`, `CalendarEvent`, `CalendarApiService.kt`, `ZapedBottomBar.kt`, `AuthRepositoryTest.kt`, `AskAiViewModel.kt`, `TasksViewModel.kt`, `safeApiCall`?**
+  _High betweenness centrality (0.137) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `CalendarEvent` (e.g. with `.allDayEventsDoNotSplitTimedEventsIntoColumns()` and `.setEventsCalculatesLayoutPositionsForOverlappingEvents()`) actually correct?**
   _`CalendarEvent` has 4 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `USER`, `AI`, `Cancelled` to the rest of the system?**
-  _46 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `KtorClientFactory.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.05656565656565657 - nodes in this community are weakly interconnected._
-- **Why does `CalendarEvent` connect `CalendarEvent` to `AddEventBottomSheet`, `ContinuousTimeGrid.kt`, `CalendarViewMenu.kt`, `CalendarScreen.kt`, `CalendarContent`, `EventDetailsDialog`, `AgendaView`, `eventCategoryColor`, `TimeGrid.kt`, `CalendarViewModelTest`, `NetworkResult`, `AgendaView.kt`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
-- **Should `AuthRepositoryTest.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.13450292397660818 - nodes in this community are weakly interconnected._
-- **Why does `SecureStorage` connect `KtorClientFactory.kt` to `AuthRepositoryTest.kt`, `FakeSharedPreferences`, `DummySecureStorage`, `NetworkModule.kt`, `FakeSecureStorage`, `FakeSecureStorage`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+- **What connects `TASK_ADDED`, `TASK_COMPLETED`, `TASK_REOPENED` to the rest of the system?**
+  _56 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `SecureStorage` be split into smaller, more focused modules?**
+  _Cohesion score 0.14619883040935672 - nodes in this community are weakly interconnected._
+- **Why does `CalendarEvent` connect `CalendarEvent` to `AddEventBottomSheet.kt`, `WelcomeScreen.kt`, `CalendarViewModel.kt`, `ContinuousTimeGrid.kt`, `CalendarScreen.kt`, `CalendarViewModel`, `eventCategoryColor`, `CalendarViewModelTest`, `.calculateLayout`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Should `AddEventBottomSheet.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.10582010582010581 - nodes in this community are weakly interconnected._
+- **Why does `CalendarViewModel` connect `CalendarViewModel` to `CalendarConnectionRepository.kt`, `CalendarConnection`, `CalendarEvent`, `CalendarViewModel.kt`, `CalendarViewMode`, `CalendarScreen.kt`, `CalendarViewModelTest`, `.calculateLayout`?**
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._

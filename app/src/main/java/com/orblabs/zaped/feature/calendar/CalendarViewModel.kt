@@ -56,6 +56,7 @@ internal data class CalendarUiState(
     val isLoading: Boolean = false,
     /** A pull-to-refresh is in progress. */
     val isRefreshing: Boolean = false,
+    val hasConnectedCalendars: Boolean = false,
 )
 
 /** A calendar the user can create events in. */
@@ -163,15 +164,17 @@ class CalendarViewModel @Inject constructor(
             .sortedWith(compareByDescending<ConnectedCalendar> { it.isDefault }.thenByDescending { it.isPrimary })
     }
 
+    private class MiscState(val loading: Boolean, val refreshing: Boolean, val is24Hour: Boolean, val hasConnections: Boolean)
+
     internal val uiState: StateFlow<CalendarUiState> = combine(
         authRepository.authState,
         selection,
         combine(allEvents, positionedEventsByDay) { events, positioned -> events to positioned },
         writableCalendars,
-        combine(isLoading, isRefreshing, _is24HourFormat) { loading, refreshing, is24Hour ->
-            Triple(loading, refreshing, is24Hour)
+        combine(isLoading, isRefreshing, _is24HourFormat, connections) { loading, refreshing, is24Hour, conns ->
+            MiscState(loading, refreshing, is24Hour, conns.isNotEmpty())
         },
-    ) { authState, selection, (eventsList, positioned), writable, (loading, refreshing, is24Hour) ->
+    ) { authState, selection, (eventsList, positioned), writable, misc ->
         val visibleDates = computeVisibleDates(
             selection.selectedDate,
             selection.viewMode,
@@ -185,7 +188,7 @@ class CalendarViewModel @Inject constructor(
         CalendarUiState(
             selectedDate = selection.selectedDate,
             currentViewMode = selection.viewMode,
-            is24HourFormat = is24Hour,
+            is24HourFormat = misc.is24Hour,
             events = eventsList,
             positionedEventsByDay = positioned,
             filteredEvents = activeEvents,
@@ -200,8 +203,9 @@ class CalendarViewModel @Inject constructor(
                         .distinctBy { it.calendarName }
                         .map { CalendarChoice(id = it.calendarId.ifBlank { null }, name = it.calendarName, colorHex = it.colorHex) }
                 },
-            isLoading = loading,
-            isRefreshing = refreshing,
+            isLoading = misc.loading,
+            isRefreshing = misc.refreshing,
+            hasConnectedCalendars = misc.hasConnections,
         )
     }.stateIn(
         scope = viewModelScope,

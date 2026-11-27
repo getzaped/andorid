@@ -116,18 +116,16 @@ fun WelcomeScreen(
             .background(backgroundGradient)
     ) {
         // Inner content applies insets padding so text and buttons stay within safe area
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(20.dp)
         ) {
-            // Glow effect and Zaped Logo centered in remaining upper space
+            // Glow effect and Zaped Logo centered in the screen
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .align(Alignment.Center)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
@@ -172,6 +170,7 @@ fun WelcomeScreen(
             // Title Text & "Get Started" CTA Button
             Column(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
